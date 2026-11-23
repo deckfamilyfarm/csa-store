@@ -68,11 +68,9 @@ export function buildPackDayEfficiencyEmail(report, cycleDate, { spreadsheetId, 
   let resultStyle = "pending";
   if (cycle.complete && Number.isFinite(target)) {
     const gap = Math.round((cycle.totalMinutesPerOrder - target) * 10) / 10;
-    resultText = gap > 0
-      ? `${formatNumber(gap)} min/order slower than target`
-      : gap < 0
-        ? `${formatNumber(Math.abs(gap))} min/order faster than target`
-        : "On target";
+    resultText = gap === 0
+      ? "Total labor is on target"
+      : `${formatNumber(Math.abs(gap))} min/order ${gap > 0 ? "slower" : "faster"} than target for total labor`;
     resultStyle = gap > 0 ? "slow" : "good";
   } else if (cycle.complete) {
     resultText = "Pending target: not enough completed cycles yet.";

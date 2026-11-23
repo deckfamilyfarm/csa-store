@@ -34,7 +34,8 @@ if (scheduled && !isScheduledPackDayEmailTime(now)) {
     if (report.throughDate !== cycleDate) throw new Error("Pack day report date did not match the requested cycle date.");
     const email = buildPackDayEfficiencyEmail(report, cycleDate, { spreadsheetId: DASHBOARD_SHEET_ID });
     if (sample) email.subject = `[Sample] ${email.subject}`;
-    const to = process.env.PACK_DAY_EFFICIENCY_EMAIL_TO || "jdeck88@gmail.com";
+    const reportRecipients = ["jdeck88@gmail.com", "fullfarm@deckfamilyfarm.com"];
+    const to = (!scheduled && process.env.PACK_DAY_EFFICIENCY_EMAIL_TO) || reportRecipients;
     if (dryRun) {
       console.log(JSON.stringify({ to, ...email }, null, 2));
     } else {

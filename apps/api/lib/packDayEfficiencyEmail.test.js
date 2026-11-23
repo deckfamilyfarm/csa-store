@@ -54,7 +54,7 @@ test("plain-text and HTML email show daily orders, efficiency, pickup, totals, a
     "Delivery: 8.8 min/order · Average: 11.9 min/order",
     "Pickup: 1.2 min/order · Average: 3.3 min/order",
     "Total: 18.8 min/order · Average: 30.6 min/order",
-    "Target: 27.5 min/order", "8.7 min/order faster than target",
+    "Target: 27.5 min/order", "8.7 min/order faster than target for total labor",
     "Time averages: previous 30 operating days (Jul 14–Oct 24).",
     "Each time average is the total labor minutes for that category divided by fulfilled orders over the same period.",
     "All times reflect labor minutes."
@@ -71,15 +71,28 @@ test("plain-text and HTML email show daily orders, efficiency, pickup, totals, a
   assert.throws(() => buildPackDayEfficiencyEmail(report, "2026-10-24"), /No paid pack-day cycle/);
 });
 
-test("slower and on-target comparisons use the right direction and highlighting", () => {
-  const report = reportForEmail({ totalMinutesPerOrder: 28.5 });
+test("the comparison uses the difference between total labor and target in both directions", () => {
+  const report = reportForEmail({ totalMinutesPerOrder: 28.7 });
   const slower = buildPackDayEfficiencyEmail(report, "2026-10-27");
-  assert.match(slower.text, /1.0 min\/order slower than target/);
+  assert.match(slower.text, /1.2 min\/order slower than target for total labor/);
+  assert.match(slower.html, /1.2 min\/order slower than target for total labor/);
   assert.match(slower.html, /background-color:#FEE2E2;color:#991B1B/);
+  report.scored.rows[0].totalMinutesPerOrder = 26.3;
+  const faster = buildPackDayEfficiencyEmail(report, "2026-10-27");
+  assert.match(faster.text, /1.2 min\/order faster than target for total labor/);
+  assert.match(faster.html, /1.2 min\/order faster than target for total labor/);
   report.scored.rows[0].totalMinutesPerOrder = 27.5;
   const onTarget = buildPackDayEfficiencyEmail(report, "2026-10-27");
-  assert.match(onTarget.text, /On target/);
+  assert.match(onTarget.text, /Total labor is on target/);
   assert.match(onTarget.html, /background-color:#DCFCE7;color:#166534/);
+});
+
+test("the target comparison uses total labor even when the packing value equals the gap", () => {
+  const report = reportForEmail({ packMinutesPerOrder: 28.3, totalMinutesPerOrder: 55.4 });
+  report.scored.targetMinutesPerOrder = 27.1;
+  const email = buildPackDayEfficiencyEmail(report, "2026-10-27");
+  assert.match(email.text, /Packing: 28.3 min\/order/);
+  assert.match(email.text, /28.3 min\/order slower than target for total labor/);
 });
 
 test("missing labor and short history are disclosed without NaN, invented zeroes, or a faster claim", () => {
