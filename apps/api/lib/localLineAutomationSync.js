@@ -137,6 +137,47 @@ function toDateOrNull(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+const ORDER_REVISION_CURSOR = "orders-revisions";
+const ORDER_PULL_LOCK = "csa-store:localline-orders";
+const ORDER_REVISION_OVERLAP_MS = 3 * 24 * 60 * 60 * 1000;
+const ORDER_REVISION_BOOTSTRAP_MS = 30 * 24 * 60 * 60 * 1000;
+
+function createOrderRevisionReader(fetchOrders, since) {
+  let oldestRead = Infinity;
+  const seen = new Set();
+
+  return async ({ page }) => {
+    const payload = await fetchOrders({ page, pageSize: 25, ordering: "-updated_at" });
+    if (!Array.isArray(payload?.results) || !Number.isSafeInteger(payload.count) ||
+        !Object.hasOwn(payload, "next") ||
+        (!payload.results.length && (payload.next || (page === 1 && payload.count > 0)))) {
+      throw new Error(`Local Line returned an incomplete order revision page (${page}).`);
+    }
+
+    let previousRevision = Infinity;
+    const seenBefore = seen.size;
+    const results = [];
+    for (const order of payload.results) {
+      const revision = Date.parse(order?.updated_at);
+      if (!Number.isSafeInteger(Number(order?.id)) || Number(order.id) <= 0 ||
+          !Number.isFinite(revision) || revision > previousRevision ||
+          (revision > oldestRead && !seen.has(order.id))) {
+        throw new Error(`Local Line orders were not reliably sorted by revision on page ${page}.`);
+      }
+      previousRevision = revision;
+      if (revision >= since.getTime()) {
+        results.push(order);
+        seen.add(order.id);
+      }
+    }
+    if (results.length === payload.results.length && payload.next && seen.size === seenBefore) {
+      throw new Error(`Local Line repeated an order revision page (${page}).`);
+    }
+    oldestRead = Math.min(oldestRead, previousRevision);
+    return { ...payload, results, next: results.length < payload.results.length ? null : payload.next };
+  };
+}
+
 function formatOrderCustomerName(customer = {}) {
   const fullName = [customer?.first_name, customer?.last_name]
     .map((value) => String(value || "").trim())
@@ -401,10 +442,21 @@ async function fetchWithLocalLineRetry(url, options, label) {
   throw new Error(`${label} request failed: ${lastError?.message || "fetch failed"}`);
 }
 
-async function requestLocalLineExport(url, accessToken) {
-  const response = await fetchWithLocalLineRetry(url, {
-    headers: { Authorization: `Bearer ${accessToken}` }
-  }, "Local Line export request");
+async function fetchLocalLineExportResponse(url, label) {
+  let token = await getLocalLineAccessToken();
+  const fetchWithToken = () => fetchWithLocalLineRetry(url, {
+    headers: { Authorization: `Bearer ${token}` }
+  }, label);
+  const response = await fetchWithToken();
+  if (response.status !== 401) return response;
+
+  await response.body?.cancel();
+  token = await getLocalLineAccessToken({ rejectedToken: token });
+  return fetchWithToken();
+}
+
+async function requestLocalLineExport(url) {
+  const response = await fetchLocalLineExportResponse(url, "Local Line export request");
   if (!response.ok) {
     const body = await response.text();
     throw new Error(`Local Line export request failed: ${response.status} ${body}`);
@@ -417,16 +469,15 @@ async function requestLocalLineExport(url, accessToken) {
   return exportId;
 }
 
-async function pollLocalLineExportFilePath(exportId, accessToken) {
+async function pollLocalLineExportFilePath(exportId) {
   const baseUrl = getLocalLineBaseUrl();
   const timeoutMs = 90_000;
   const pollIntervalMs = 5_000;
   const startedAt = Date.now();
 
   while (Date.now() - startedAt < timeoutMs) {
-    const response = await fetchWithLocalLineRetry(
+    const response = await fetchLocalLineExportResponse(
       `${baseUrl}export/${exportId}/`,
-      { headers: { Authorization: `Bearer ${accessToken}` } },
       `Local Line export ${exportId}`
     );
     if (!response.ok) {
@@ -502,8 +553,6 @@ export async function syncLocalLineOrderReportingCache({
       refreshedMonths: []
     };
   }
-  const accessToken = await getLocalLineAccessToken();
-
   let totalRows = 0;
 
   reportProgress({
@@ -518,11 +567,8 @@ export async function syncLocalLineOrderReportingCache({
 
   for (let index = 0; index < ranges.length; index += 1) {
     const range = ranges[index];
-    const exportId = await requestLocalLineExport(
-      buildOrdersExportUrl(range.startStr, range.endStr),
-      accessToken
-    );
-    const filePath = await pollLocalLineExportFilePath(exportId, accessToken);
+    const exportId = await requestLocalLineExport(buildOrdersExportUrl(range.startStr, range.endStr));
+    const filePath = await pollLocalLineExportFilePath(exportId);
     const csvText = await downloadTextFile(filePath);
     const rows = parseOrdersExportRows(csvText);
     const now = new Date();
@@ -971,15 +1017,33 @@ export async function syncLocalLineFulfillmentStrategiesToStore({ reportProgress
 export async function syncLocalLineOrdersToStore({
   reportProgress = () => {},
   cutoffDate,
-  includeSubscriberSnapshot = true
+  includeSubscriberSnapshot = true,
+  byRevision = false
 } = {}, { pool = getPool(), fetchOrders = fetchLocalLineOrdersPage, syncReporting = syncLocalLineOrderReportingCache } = {}) {
   const effectiveCutoffDate = toDateOrNull(cutoffDate) || new Date("2000-01-01T00:00:00.000Z");
   const connection = await pool.getConnection();
   const startedAt = new Date();
+  let existingCursor;
+  let locked = false;
 
   try {
+    const [[lock]] = await connection.query("SELECT GET_LOCK(?, 0) AS acquired", [ORDER_PULL_LOCK]);
+    locked = Number(lock.acquired) === 1;
+    if (!locked) throw new Error("Another Local Line order pull is already active.");
     await connection.beginTransaction();
-    const existingCursor = await getLocalLineSyncCursorRow(connection, "orders");
+    existingCursor = await getLocalLineSyncCursorRow(connection, "orders");
+    const revisionCursor = byRevision
+      ? await getLocalLineSyncCursorRow(connection, ORDER_REVISION_CURSOR)
+      : null;
+    const lastCovered = toDateOrNull(revisionCursor?.syncedThroughAt);
+    const revisionSummary = JSON.parse(revisionCursor?.summaryJson || "{}");
+    const revisionSince = byRevision
+      ? new Date(lastCovered
+        ? lastCovered.getTime() - ORDER_REVISION_OVERLAP_MS
+        : (toDateOrNull(revisionSummary.since)?.getTime() ??
+          startedAt.getTime() - ORDER_REVISION_BOOTSTRAP_MS))
+      : null;
+    const fetchPage = revisionSince ? createOrderRevisionReader(fetchOrders, revisionSince) : fetchOrders;
     await upsertLocalLineSyncCursor(connection, "orders", {
       cursorValue: existingCursor?.cursorValue || null,
       syncedThroughAt: existingCursor?.syncedThroughAt || null,
@@ -991,6 +1055,14 @@ export async function syncLocalLineOrdersToStore({
       createdAt: existingCursor?.createdAt || startedAt,
       updatedAt: startedAt
     });
+    if (revisionSince && !revisionCursor) {
+      await upsertLocalLineSyncCursor(connection, ORDER_REVISION_CURSOR, {
+        lastStartedAt: startedAt,
+        lastStatus: "running",
+        summaryJson: stringifyJson({ since: revisionSince.toISOString() }),
+        createdAt: startedAt
+      });
+    }
     // Full scans now ingest current snapshots. Do not rewrite every incomplete
     // historical row on every pull merely to advance its local updated_at.
     const backfilledOrderRows = 0;
@@ -1004,10 +1076,12 @@ export async function syncLocalLineOrdersToStore({
     let reachedCursor = false;
     let reachedCutoff = false;
     let totalAvailable = null;
-    const touchedReportingMonths = new Set();
+    const touchedReportingMonths = new Set(revisionSummary.pendingReportingMonths || []);
     const incrementalSync = true; // Revisit existing orders; IDs do not identify updates.
     const heldOrders = [];
-    const syncLabel = 'Checking all order pages for new and changed orders';
+    const syncLabel = revisionSince
+      ? `Checking order revisions since ${revisionSince.toISOString()}`
+      : "Checking all order pages for new and changed orders";
 
     reportProgress({
       phaseKey: "fetch",
@@ -1020,7 +1094,7 @@ export async function syncLocalLineOrdersToStore({
     });
 
     while (!reachedCursor && !reachedCutoff) {
-      const payload = await fetchOrders({ page, pageSize: 100, ordering: "-id" });
+      const payload = await fetchPage({ page, pageSize: 100, ordering: "-id" });
       const orders = Array.isArray(payload?.results) ? payload.results : [];
       totalAvailable = Number(payload?.count || totalAvailable || 0);
 
@@ -1041,6 +1115,7 @@ export async function syncLocalLineOrdersToStore({
       });
 
       await connection.beginTransaction();
+      const previousMonthCount = touchedReportingMonths.size;
       let scannedThisPage = 0;
       const totalOrdersThisPage = orders.length;
 
@@ -1289,6 +1364,20 @@ export async function syncLocalLineOrdersToStore({
         }
       }
 
+      if (revisionSince && touchedReportingMonths.size > previousMonthCount) {
+        // Keep the last completed revision watermark and the months affected by committed pages.
+        await upsertLocalLineSyncCursor(connection, ORDER_REVISION_CURSOR, {
+          syncedThroughAt: lastCovered,
+          lastStartedAt: startedAt,
+          lastFinishedAt: revisionCursor?.lastFinishedAt,
+          lastStatus: "running",
+          summaryJson: stringifyJson({
+            since: revisionSince.toISOString(),
+            pendingReportingMonths: [...touchedReportingMonths]
+          }),
+          createdAt: revisionCursor?.createdAt || startedAt
+        });
+      }
       await connection.commit();
 
       reportProgress({
@@ -1310,33 +1399,21 @@ export async function syncLocalLineOrdersToStore({
       page += 1;
     }
 
-    await connection.beginTransaction();
-    const finishedAt = new Date();
     const summary = {
       cutoffDate: effectiveCutoffDate.toISOString(),
+      ...(revisionSince && {
+        revisionCoverage: { since: revisionSince.toISOString(), through: startedAt.toISOString() }
+      }),
       fetched: totalFetched,
       stored,
       backfilledOrderRows,
       newestOrderId: newestOrderId || null,
       newestCreatedAt: newestCreatedAt ? newestCreatedAt.toISOString() : null,
-      heldOrders,
+      heldOrderCount: heldOrders.length,
       financialReconciliation: "separate",
       reachedCursor,
       reachedCutoff
     };
-    await upsertLocalLineSyncCursor(connection, "orders", {
-      cursorValue: newestOrderId ? String(newestOrderId) : existingCursor?.cursorValue || null,
-      syncedThroughAt: newestCreatedAt || existingCursor?.syncedThroughAt || null,
-      lastStartedAt: startedAt,
-      lastFinishedAt: finishedAt,
-      lastStatus: "completed",
-      lastMessage: `Stored ${stored} orders`,
-      summaryJson: stringifyJson(summary),
-      createdAt: existingCursor?.createdAt || startedAt,
-      updatedAt: finishedAt
-    });
-    await connection.commit();
-
     const reportingMonthKeys = incrementalSync
       ? Array.from(
           new Set([
@@ -1371,6 +1448,32 @@ export async function syncLocalLineOrdersToStore({
         })
       : null;
 
+    await connection.beginTransaction();
+    const finishedAt = new Date();
+    await upsertLocalLineSyncCursor(connection, "orders", {
+      cursorValue: newestOrderId ? String(newestOrderId) : existingCursor?.cursorValue || null,
+      syncedThroughAt: newestCreatedAt || existingCursor?.syncedThroughAt || null,
+      lastStartedAt: startedAt,
+      lastFinishedAt: finishedAt,
+      lastStatus: "completed",
+      lastMessage: `Stored ${stored} orders`,
+      summaryJson: stringifyJson(summary),
+      createdAt: existingCursor?.createdAt || startedAt,
+      updatedAt: finishedAt
+    });
+    if (revisionSince) {
+      await upsertLocalLineSyncCursor(connection, ORDER_REVISION_CURSOR, {
+        syncedThroughAt: startedAt,
+        lastStartedAt: startedAt,
+        lastFinishedAt: finishedAt,
+        lastStatus: "completed",
+        summaryJson: stringifyJson(summary.revisionCoverage),
+        createdAt: revisionCursor?.createdAt || startedAt,
+        updatedAt: finishedAt
+      });
+    }
+    await connection.commit();
+
     reportProgress({
       phaseKey: "fetch",
       phaseLabel: "Fetch Orders",
@@ -1398,21 +1501,34 @@ export async function syncLocalLineOrdersToStore({
     });
     return {
       ...summary,
+      heldOrders,
       reportingSummary,
       orderDateBackfillSummary,
       subscriptionSummary
     };
   } catch (error) {
     await connection.rollback().catch(() => {});
-    await upsertLocalLineSyncCursor(connection, "orders", {
-      lastStartedAt: startedAt,
-      lastFinishedAt: new Date(),
-      lastStatus: "failed",
-      lastMessage: error?.message || "Order sync failed",
-      updatedAt: new Date()
-    }).catch(() => {});
+    if (locked) {
+      await upsertLocalLineSyncCursor(connection, "orders", {
+        cursorValue: existingCursor?.cursorValue,
+        syncedThroughAt: existingCursor?.syncedThroughAt,
+        lastStartedAt: startedAt,
+        lastFinishedAt: new Date(),
+        lastStatus: "failed",
+        lastMessage: error?.message || "Order sync failed",
+        summaryJson: existingCursor?.summaryJson,
+        createdAt: existingCursor?.createdAt || startedAt,
+        updatedAt: new Date()
+      }).catch(() => {});
+    }
     throw error;
   } finally {
-    connection.release();
+    try {
+      if (locked) await connection.query("SELECT RELEASE_LOCK(?)", [ORDER_PULL_LOCK]);
+      connection.release();
+    } catch (error) {
+      connection.destroy();
+      console.warn("Failed to release Local Line order pull lock:", error.message);
+    }
   }
 }

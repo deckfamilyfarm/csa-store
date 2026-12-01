@@ -51,4 +51,54 @@ test('the actual order pull revisits old IDs, reconciles changed entries and ref
  assert.equal(Number((await pool.query('SELECT total FROM local_line_orders WHERE local_line_order_id=1'))[0][0].total),15);
  pages=[[newer],[{...old,updated_at:'2026-10-02T00:00:00Z',total:16}]];
  assert.equal((await run()).heldOrders[0].orderId,1);
+
+ await t.test('scheduled pulls stop at the revision window and recover failed reporting', async () => {
+  const now = Date.now();
+  const daysAgo = days => new Date(now - days * 86_400_000).toISOString();
+  const updatedOldOrder = {...old, updated_at:daysAgo(1), fulfillment:{fulfillment_date:'2026-08-15'}, total:17};
+  const expired = {...newer, updated_at:daysAgo(40)};
+  let revisionPages = [[updatedOldOrder], [expired]];
+  let failReporting = true;
+  const requests = [];
+  const runScheduled = () => syncLocalLineOrdersToStore({
+   byRevision:true, includeSubscriberSnapshot:false
+  }, {
+   pool,
+   fetchOrders:async options => {
+    requests.push(options);
+    return {results:revisionPages[options.page - 1], count:100_000, next:'next'};
+   },
+   syncReporting:async ({monthKeys}) => {
+    months = monthKeys;
+    if (failReporting) throw new Error('reporting cache unavailable');
+    return {refreshedMonths:monthKeys};
+   }
+  });
+  const readCursor = async () => {
+   const [[row]] = await pool.query("SELECT synced_through_at AS checkpoint, summary_json AS summary FROM local_line_sync_cursors WHERE sync_key='orders-revisions'");
+   return {...row, summary:JSON.parse(row.summary)};
+  };
+  await assert.rejects(runScheduled(), /reporting cache unavailable/);
+  const incomplete = await readCursor();
+  assert.equal(incomplete.checkpoint, null);
+  assert.deepEqual(incomplete.summary.pendingReportingMonths, ['2026-10', '2026-08']);
+  assert.deepEqual(requests, [1,2].map(page => ({page, pageSize:25, ordering:'-updated_at'})));
+
+  failReporting = false;
+  requests.length = 0;
+  const recovered = await runScheduled();
+  assert.equal(recovered.fetched, 1);
+  assert.equal(recovered.stored, 0, 'Retry reuses the already committed order snapshot');
+  assert.equal(recovered.revisionCoverage.since, incomplete.summary.since);
+  assert.ok(months.includes('2026-08') && months.includes('2026-10'));
+  const completed = await readCursor();
+  assert.ok(completed.checkpoint);
+  assert.equal(completed.summary.pendingReportingMonths, undefined);
+  assert.equal(requests.length, 2, 'The old revision stopped the scan before further pages');
+  assert.equal(Number((await pool.query('SELECT total FROM local_line_orders WHERE local_line_order_id=1'))[0][0].total), 17);
+
+  revisionPages = [[expired, updatedOldOrder]];
+  await assert.rejects(runScheduled(), /not reliably sorted by revision/);
+  assert.deepEqual(await readCursor(), completed);
+ });
 });

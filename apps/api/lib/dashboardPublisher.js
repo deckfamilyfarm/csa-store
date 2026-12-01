@@ -258,7 +258,7 @@ function getUtcWeekStart(date) {
   return start;
 }
 
-function getLatestCompletedWeekEndYmd(referenceDate = new Date()) {
+export function getLatestCompletedWeekEndYmd(referenceDate = new Date()) {
   const today = startOfUtcDay(referenceDate);
   const currentWeekStart = getUtcWeekStart(today);
   currentWeekStart.setUTCDate(currentWeekStart.getUTCDate() - 1);
@@ -3949,26 +3949,40 @@ async function loadDashboardPublishAvailability() {
   const cursorByKey = Object.fromEntries(
     (cursorRows || []).map((row) => [String(row.syncKey || ""), row])
   );
-  const ordersCursor = cursorByKey.orders || null;
-  const subscriptionsCursor = cursorByKey.subscriptions || null;
-  const latestOrdersDownloadedWeekStart =
-    ordersCursor?.lastStatus === "completed" && ordersCursor?.lastFinishedAt
-      ? getLatestCompletedWeekStartYmd(new Date(ordersCursor.lastFinishedAt))
-      : null;
+  const incompleteCursors = ["orders", "subscriptions"].filter(
+    (key) => cursorByKey[key]?.lastStatus !== "completed" || !cursorByKey[key]?.lastFinishedAt
+  );
+  const completedJobByKey = new Map();
+  if (incompleteCursors.length) {
+    const [completedJobs] = await pool.query(
+      `SELECT dataset_key AS datasetKey, MAX(finished_at) AS finishedAt
+       FROM local_line_job_runs
+       WHERE status = 'completed' AND dataset_key IN (?)
+       GROUP BY dataset_key`,
+      [incompleteCursors]
+    );
+    for (const job of completedJobs) completedJobByKey.set(job.datasetKey, job.finishedAt);
+  }
+  const downloadedWeekStart = (key) => {
+    const cursor = cursorByKey[key];
+    const finishedAt = cursor?.lastStatus === "completed"
+      ? cursor.lastFinishedAt || completedJobByKey.get(key)
+      : completedJobByKey.get(key);
+    return finishedAt ? getLatestCompletedWeekStartYmd(new Date(finishedAt)) : null;
+  };
+  const latestOrdersDownloadedWeekStart = downloadedWeekStart("orders");
   const latestSubscriptionSnapshotWeekStart = snapshotRows?.[0]?.latestSnapshotWeekEnd
     ? addDaysYmd(String(snapshotRows[0].latestSnapshotWeekEnd), -6)
     : null;
-  const latestSubscriptionsDownloadedWeekStart =
-    subscriptionsCursor?.lastStatus === "completed" && subscriptionsCursor?.lastFinishedAt
-      ? getLatestCompletedWeekStartYmd(new Date(subscriptionsCursor.lastFinishedAt))
-      : null;
+  const latestSubscriptionsDownloadedWeekStart = downloadedWeekStart("subscriptions");
 
-  const publishableThroughWeekStart = getMinimumYmd([
+  const sourceWeeks = [
     latestCompletedWeekStart,
     latestOrdersDownloadedWeekStart,
     latestSubscriptionSnapshotWeekStart,
     latestSubscriptionsDownloadedWeekStart
-  ]);
+  ];
+  const publishableThroughWeekStart = sourceWeeks.every(Boolean) ? getMinimumYmd(sourceWeeks) : null;
 
   return {
     latestCompletedWeekStart,
@@ -8090,7 +8104,7 @@ export async function publishPackDayTeamView({ now = new Date() } = {}) {
   };
 }
 
-export async function publishLocalLineDashboard({ reportProgress = () => {} } = {}) {
+export async function publishLocalLineDashboard({ reportProgress = () => {}, requiredWeekEnd = null } = {}) {
   const pool = getPool();
   const connection = await pool.getConnection();
   const startedAt = new Date();
@@ -8102,6 +8116,15 @@ export async function publishLocalLineDashboard({ reportProgress = () => {} } = 
       lastMessage: "Building dashboard dataset",
       updatedAt: startedAt
     });
+
+    const availability = await loadDashboardPublishAvailability();
+    const availableWeekStart = availability.publishableThroughWeekStart;
+    if (!availableWeekStart) {
+      throw new Error("Dashboard publishing requires a completed order pull and subscriber snapshot.");
+    }
+    if (requiredWeekEnd && addDaysYmd(availableWeekStart, 6) < requiredWeekEnd) {
+      throw new Error(`Dashboard sources are incomplete for the week ending ${requiredWeekEnd}.`);
+    }
 
     reportProgress({
       phaseKey: "prepare",
@@ -8135,7 +8158,6 @@ export async function publishLocalLineDashboard({ reportProgress = () => {} } = 
       ...buildCustomManualRowsFromSourceRows(sourceRows),
       ...buildCustomManualRowsFromGeneratedRows(targetRows)
     ];
-    const availability = await loadDashboardPublishAvailability();
     const dashboardWeeks = mergeDashboardWeeks(sourceWeeks, targetWeeks);
     const { weeks, addedWeeks } = extendWeeksThroughPublishableWeek(
       dashboardWeeks,
@@ -8164,11 +8186,6 @@ export async function publishLocalLineDashboard({ reportProgress = () => {} } = 
     );
     const dashboardWarnings = [];
 
-    if (!availability.publishableThroughWeekStart) {
-      dashboardWarnings.push(
-        "No completed dashboard week is publishable yet because local orders/subscriber pulls do not cover a full week."
-      );
-    }
     if (warningSkippedWeeks.length) {
       dashboardWarnings.push(
         `Left ${warningSkippedWeeks.length} completed but not-yet-pulled week columns blank: ${warningSkippedWeeks

@@ -4681,8 +4681,8 @@ export function AdminPanel({ onCatalogRefresh, onSiteContentRefresh, sessionTarg
               <div className="audit-summary-grid">
                 <div className="response-card">
                   <div className="title">Automation</div>
-                  <div className="small">Schedule: 3:40 AM PT daily pull</div>
-                  <div className="small">Dashboard: 4:35 AM PT Monday publish</div>
+                  <div className="small">Daily pull at 10:40 UTC</div>
+                  <div className="small">Weekly dashboard publishes after the source pulls finish.</div>
                   <div className="small">Latest mode: {automationMode}</div>
                   <div className="small">Latest status: {automationJob?.status || "Never run"}</div>
                   <div className="small">Last started: {automationJob?.startedAt || "Never"}</div>

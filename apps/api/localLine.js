@@ -1,5 +1,6 @@
 import { assertNoRetiredLocalLinePrices, expectedLocalLineLists, validateProductBasketMappings } from "./lib/localLinePricingLists.js";
 import { eq } from "drizzle-orm";
+import { setTimeout as delay } from "node:timers/promises";
 import { assertNoUnsafeLocalLineStock } from './lib/localLineInventorySafety.js';
 import { requireProductVendor, requireVendorId, matchLocalLineVendor, confirmLocalLineVendor } from "./lib/productVendor.js";
 import { findCustomerPriceOverride, customerOverridePrice, assertProductWideSaleAllowed } from './lib/customerPriceOverrides.js';
@@ -346,14 +347,21 @@ export async function fetchLocalLineOrdersPage(options = {}) {
     params.set(key,String(value));
   }
   const url = `${LL_BASEURL}orders/?${params.toString()}`;
-  const response = await fetchLocalLineWithRetry(url, {
-    headers: { Authorization: `Bearer ${accessToken}` }
-  }, "LocalLine orders fetch", Math.max(15000, Math.min(120000, Number(process.env.LL_ORDER_FETCH_TIMEOUT_MS) || 60000)));
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`LocalLine orders fetch failed: ${response.status} ${body}`);
+  const timeoutMs = Math.max(15000, Math.min(120000, Number(process.env.LL_ORDER_FETCH_TIMEOUT_MS) || 60000));
+  for (let attempt = 1; ; attempt += 1) {
+    const response = await fetchLocalLineWithRetry(url, {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    }, "LocalLine orders fetch", timeoutMs);
+    if (response.ok) return response.json();
+    const transient = response.status === 429 || response.status >= 500;
+    if (!transient || attempt === 3) {
+      const body = await response.text();
+      throw new Error(`LocalLine orders fetch failed: ${response.status} on page ${page} ${body}`);
+    }
+    const retryAfter = Number(response.headers.get("retry-after"));
+    await response.body?.cancel();
+    await delay(Math.max(attempt, Math.min(retryAfter || 0, 15)) * 1000);
   }
-  return response.json();
 }
 
 function normalizeUnitLabel(value) {

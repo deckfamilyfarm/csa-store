@@ -3,6 +3,7 @@ import { fileURLToPath } from "url";
 import path from "path";
 import { ensureLocalLineSyncSchema, getPool } from "../db.js";
 import {
+  getLatestCompletedWeekEndYmd,
   publishLocalLineDashboard,
   publishPackDayTeamView,
   syncLocalLineSubscriberSnapshotCache
@@ -29,6 +30,7 @@ import {
   getPersistedLocalLineJobRun,
   persistLocalLineJobRun
 } from "../lib/localLineJobStore.js";
+import { getGoogleDrivePublishStatus } from "../lib/googleDrivePublishing.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const LOCK_NAME = "csa-store:localline-automation";
@@ -47,8 +49,8 @@ function getArg(name, fallback = null) {
 
 function parseMode(value) {
   const mode = String(value || "pull").trim().toLowerCase();
-  if (["pull", "dashboard", "full"].includes(mode)) return mode;
-  throw new Error(`Unsupported automation mode "${mode}". Use pull, dashboard, or full.`);
+  if (["pull", "dashboard", "full", "scheduled"].includes(mode)) return mode;
+  throw new Error(`Unsupported automation mode "${mode}". Use pull, dashboard, full, or scheduled.`);
 }
 
 function sleep(ms) {
@@ -57,16 +59,18 @@ function sleep(ms) {
 
 function buildPhaseDefs(mode) {
   const phases = [];
-  if (mode === "pull" || mode === "full") {
+  const subscriberPhase = { key: "subscriptions", label: "Pull Subscribers" };
+  if (mode === "scheduled") phases.push(subscriberPhase);
+  if (mode !== "dashboard") {
     phases.push(
       { key: "products", label: "Pull Products" },
       { key: "fulfillments", label: "Pull Fulfillments" },
-      { key: "orders", label: "Pull Orders" },
-      { key: "subscriptions", label: "Pull Subscribers" },
-      { key: "packEfficiency", label: "Publish Pack Day Scorecard" }
+      { key: "orders", label: "Pull Orders" }
     );
+    if (mode !== "scheduled") phases.push(subscriberPhase);
+    phases.push({ key: "packEfficiency", label: "Publish Pack Day Scorecard" });
   }
-  if (mode === "dashboard" || mode === "full") {
+  if (mode !== "pull") {
     phases.push({ key: "dashboard", label: "Publish Dashboard" });
   }
   phases.push({ key: "finalize", label: "Finalize" });
@@ -350,11 +354,13 @@ async function runChildJob({
 
 export async function runLocalLineAutomation({ mode = "pull" } = {}) {
   const normalizedMode = parseMode(mode);
+  const scheduled = normalizedMode === "scheduled";
   const phaseDefs = buildPhaseDefs(normalizedMode);
   const job = buildAutomationJob({ mode: normalizedMode, phaseDefs });
   const timeoutMs = Number(process.env.LOCAL_LINE_AUTOMATION_JOB_TIMEOUT_MS || DEFAULT_TIMEOUT_MS);
   const orderCutoff = process.env.LOCAL_LINE_AUTOMATION_ORDER_CUTOFF || DEFAULT_ORDER_CUTOFF;
   let lockConnection = null;
+  let subscriberError;
 
   try {
     await ensureLocalLineSyncSchema();
@@ -369,7 +375,31 @@ export async function runLocalLineAutomation({ mode = "pull" } = {}) {
       message: `Starting ${normalizedMode} automation`
     });
 
-    if (normalizedMode === "pull" || normalizedMode === "full") {
+    if (normalizedMode !== "dashboard") {
+      const pullSubscribers = () => runChildJob({
+        automationJob: job,
+        phaseKey: "subscriptions",
+        phaseLabel: "Pull Subscribers",
+        timeoutMs,
+        start: () =>
+          startLocalLinePullJob({
+            datasetKey: "subscriptions",
+            datasetLabel: "Local Line subscriber sync",
+            phases: LOCAL_LINE_SUBSCRIPTION_JOB_PHASES,
+            run: ({ reportProgress }) => syncLocalLineSubscriberSnapshotCache({ reportProgress })
+          }),
+        get: getLocalLinePullJob
+      });
+      if (scheduled) {
+        try {
+          await pullSubscribers();
+        } catch (error) {
+          subscriberError = error;
+          await updateAutomationJob(job, {
+            phaseKey: "subscriptions", status: "failed", message: error.message
+          });
+        }
+      }
       await runChildJob({
         automationJob: job,
         phaseKey: "products",
@@ -406,25 +436,13 @@ export async function runLocalLineAutomation({ mode = "pull" } = {}) {
               syncLocalLineOrdersToStore({
                 reportProgress,
                 cutoffDate: orderCutoff,
-                includeSubscriberSnapshot: false
+                includeSubscriberSnapshot: false,
+                byRevision: scheduled
               })
           }),
         get: getLocalLinePullJob
       });
-      await runChildJob({
-        automationJob: job,
-        phaseKey: "subscriptions",
-        phaseLabel: "Pull Subscribers",
-        timeoutMs,
-        start: () =>
-          startLocalLinePullJob({
-            datasetKey: "subscriptions",
-            datasetLabel: "Local Line subscriber sync",
-            phases: LOCAL_LINE_SUBSCRIPTION_JOB_PHASES,
-            run: ({ reportProgress }) => syncLocalLineSubscriberSnapshotCache({ reportProgress })
-          }),
-        get: getLocalLinePullJob
-      });
+      if (!scheduled) await pullSubscribers();
 
       await updateAutomationJob(job, {
         phaseKey: "packEfficiency",
@@ -459,8 +477,24 @@ export async function runLocalLineAutomation({ mode = "pull" } = {}) {
     if (normalizedMode === "dashboard") {
       await assertDashboardPrereqsFresh();
     }
+    if (subscriberError) throw subscriberError;
 
-    if (normalizedMode === "dashboard" || normalizedMode === "full") {
+    let requiredWeekEnd = null;
+    if (scheduled) {
+      const { dashboard } = await getGoogleDrivePublishStatus();
+      const latestWeekEnd = getLatestCompletedWeekEndYmd(new Date(job.startedAt));
+      if ((dashboard?.latestWeekEnd || "") < latestWeekEnd) {
+        requiredWeekEnd = latestWeekEnd;
+      } else {
+        await updateAutomationJob(job, {
+          phaseKey: "dashboard",
+          status: "completed",
+          percent: 100,
+          message: `Dashboard already published through ${latestWeekEnd}`
+        });
+      }
+    }
+    if (normalizedMode === "dashboard" || normalizedMode === "full" || requiredWeekEnd) {
       await runChildJob({
         automationJob: job,
         phaseKey: "dashboard",
@@ -471,7 +505,7 @@ export async function runLocalLineAutomation({ mode = "pull" } = {}) {
             datasetKey: "dashboard",
             datasetLabel: "Local Line dashboard publish",
             phases: LOCAL_LINE_DASHBOARD_JOB_PHASES,
-            run: ({ reportProgress }) => publishLocalLineDashboard({ reportProgress })
+            run: ({ reportProgress }) => publishLocalLineDashboard({ reportProgress, requiredWeekEnd })
           }),
         get: getLocalLinePullJob
       });
@@ -494,7 +528,7 @@ export async function runLocalLineAutomation({ mode = "pull" } = {}) {
     job.finishedAt = new Date().toISOString();
     job.error = { message: error?.message || "Local Line automation failed" };
     await updateAutomationJob(job, {
-      phaseKey: job.progress.phaseKey || "finalize",
+      phaseKey: error === subscriberError ? "subscriptions" : job.progress.phaseKey || "finalize",
       phaseLabel: job.progress.phaseLabel || "Finalize",
       status: "failed",
       percent: job.progress.percent || 0,

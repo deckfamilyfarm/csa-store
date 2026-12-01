@@ -12,29 +12,30 @@ From `/home/jdeck/code/csa-store` on the server:
 node --env-file=.env apps/api/scripts/runLocalLineAutomation.js --mode=pull
 node --env-file=.env apps/api/scripts/runLocalLineAutomation.js --mode=dashboard
 node --env-file=.env apps/api/scripts/runLocalLineAutomation.js --mode=full
+node --env-file=.env apps/api/scripts/runLocalLineAutomation.js --mode=scheduled
 ```
 
 Modes:
 
-- `pull`: products/cache, fulfillments/drop sites, orders, reporting cache, subscriber snapshot, and the pack-day team scorecard.
-- `dashboard`: publish the Google dashboard if the latest product, fulfillment, and order pulls completed recently.
+- `pull`: products/cache, fulfillments/drop sites, full order history within the configured cutoff, reporting cache, subscriber snapshot, and the pack-day team scorecard.
+- `dashboard`: publish the Google dashboard if the latest product, fulfillment, order, and subscriber pulls completed recently.
 - `full`: run `pull`, then publish the dashboard.
+- `scheduled`: capture subscriber history independently, then pull products, fulfillments, and order revisions, refresh the scorecard, and publish the latest completed dashboard week when it is due.
 
 ## Cron Entries
 
-The deployed crontab is currently written in UTC with Pacific daylight-time comments. These entries schedule the daily pull at 3:40 AM PT during daylight time and the Monday dashboard publish at 4:35 AM PT during daylight time. The daily pull also refreshes `auto-pack-day-team` after orders and subscribers are synced. A scorecard failure is recorded in the automation result without invalidating a successful source pull.
+Replace the two previous Local Line automation entries with one daily entry. The server crontab uses UTC. The run starts at 3:40 AM Pacific daylight time and 2:40 AM Pacific standard time. The dashboard normally publishes on Monday after the source pulls complete. If a run fails, the next successful daily run checks the publication receipt and catches up. The same MySQL lock covers the pull and publish. A scorecard failure is recorded without invalidating the source pull.
 
 ```cron
 # **************************************** #
 # CSA Store Local Line Automation
 # **************************************** #
 
-# 3:40 AM PT daily during daylight time - pull Local Line data into CSA Store
-40 10 * * * cd /home/jdeck/code/csa-store && /usr/bin/node --env-file=.env apps/api/scripts/runLocalLineAutomation.js --mode=pull >> /home/jdeck/code/csa-store/tmp/localline-automation.log 2>&1
-
-# 4:35 AM PT every Monday during daylight time - publish dashboard after Monday pull
-35 11 * * 1 cd /home/jdeck/code/csa-store && /usr/bin/node --env-file=.env apps/api/scripts/runLocalLineAutomation.js --mode=dashboard >> /home/jdeck/code/csa-store/tmp/localline-automation.log 2>&1
+# Daily Local Line refresh followed by the dashboard when a completed week is due
+40 10 * * * cd /home/jdeck/code/csa-store && /usr/bin/node --env-file=.env apps/api/scripts/runLocalLineAutomation.js --mode=scheduled >> /home/jdeck/code/csa-store/tmp/localline-automation.log 2>&1
 ```
+
+The scheduled order pull reads newest order revisions first, including edits to older orders. The first scheduled run checks the preceding 30 days of revisions. Subsequent runs resume from the last completed checkpoint with a three-day overlap. Interrupted imports keep their checkpoint and the reporting months affected by committed changes. Reporting exports refresh authentication as needed during long runs. For a full reconciliation, use `--mode=pull`.
 
 ## Master pricelist: Thursday and Friday at 4 AM Pacific
 

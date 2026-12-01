@@ -101,8 +101,8 @@ async function refreshAccessTokenSingleFlight() {
   return refreshingPromise;
 }
 
-export async function getLocalLineAccessToken() {
-  if (!cachedToken || isExpiringSoon()) {
+export async function getLocalLineAccessToken({ rejectedToken } = {}) {
+  if (!cachedToken || cachedToken === rejectedToken || isExpiringSoon()) {
     await refreshAccessTokenSingleFlight();
   }
   return cachedToken;
