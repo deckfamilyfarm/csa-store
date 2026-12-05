@@ -37,7 +37,7 @@ test("persisted audits, pagination, mixed releases, retries, drift, and legacy c
   const requests = [];
   const remoteVendors = [{ id: 101, name: "Deck Family Farm" }, { id: 102, name: "Creamy Cow, LLC" }, { id: 103, name: "Hyland Meats" }, { id: 104, name: "Other Farm" }];
   let failSquare = false, loseCreateResponse = false, failCreateReads = 0, pausePublication = null, dropVendor = false, loseInventoryResponseFor = null, sellAfterInventoryPatchFor = null, inventoryProbe = null, pauseInventoryRead = null;
-  let failedDeleteRead = null;
+  let failedDeleteRead = null, loseSquareCheckoutResponse = false;
   t.mock.method(globalThis, "fetch", async (url, options = {}) => {
     const parsed = new URL(url); assert.ok(["localline.test", "square.test"].includes(parsed.hostname), `Unexpected external request: ${parsed.hostname}`);
     const method = options.method || "GET"; const body = options.body ? JSON.parse(options.body) : null;
@@ -87,6 +87,13 @@ test("persisted audits, pagination, mixed releases, retries, drift, and legacy c
       for (const object of body.batches[0].objects) {
         const updated = { ...object, version: object.version + 1 };
         squareObjects.set(object.id, updated);
+        if (object.type === "ITEM") {
+          for (const child of updated.item_data.variations) squareObjects.set(child.id, child);
+          if (loseSquareCheckoutResponse) {
+            loseSquareCheckoutResponse = false;
+            throw new Error("Lost checkout update response");
+          }
+        }
         const parent = squareObjects.get(object.item_variation_data?.item_id);
         if (parent) parent.item_data.variations = parent.item_data.variations.map(v => v.id === object.id ? updated : v);
       }
@@ -734,6 +741,53 @@ test("persisted audits, pagination, mixed releases, retries, drift, and legacy c
   assert.equal(squareObjects.get('V951').item_variation_data.measurement_unit_id, undefined);
   assert.equal(squareObjects.get('V952').item_variation_data.measurement_unit_id, undefined);
   assert.equal((await audit([950], [], { platforms: ['square'] })).rows.length, 0);
+  await t.test('weight checkout is reviewed and confirmed even when the price and unit already match', async () => {
+    await product(953);
+    await pool.query("UPDATE product_pricing_profiles SET unit_of_measure='lbs',source_unit_price=12 WHERE product_id=953");
+    await pool.query("INSERT INTO packages (id,product_id,name,price) VALUES (9531,953,'Large',25)");
+    await pool.query("UPDATE square_variation_links SET shared_package_ids='[9530,9531]' WHERE product_id=953");
+    const remote = squareObjects.get('V953');
+    remote.item_variation_data.price_money.amount = 1200;
+    remote.item_variation_data.measurement_unit_id = 'LB';
+    const item = squareObjects.get('I953');
+    item.item_data.skip_modifier_screen = true;
+    const sibling = structuredClone(remote);
+    sibling.id = 'OTHER953';
+    sibling.item_variation_data.sellable = false;
+    squareObjects.set(sibling.id, sibling);
+    item.item_data.variations.push(sibling);
+
+    const { audit: review, rows } = await audit([953], [], { platforms: ['square'] });
+    assert.equal(rows.length, 1);
+    assert.deepEqual(rows[0].mapping.sharedPackageIds, [9530,9531]);
+    assert.equal(rows[0].display.current.price, rows[0].display.proposed.price);
+    assert.equal(rows[0].display.current.checkoutScreen, 'Skip item details');
+    assert.equal(rows[0].desired.checkoutDetails, true);
+    const all = await service.listProductSyncActions(review.id, {});
+    assert.equal(all.rows.some(row => row.kind === 'unmatched'), false);
+    const release = await service.createProductSyncRelease({ auditId: review.id, actionIds: [rows[0].id] }, user);
+    sibling.item_variation_data.sku = 'a later unrelated edit';
+    loseSquareCheckoutResponse = true;
+    const initial = await service.runProductSyncRelease(release.id, { user, allowFuture: true });
+    assert.equal(initial.actions[0].status, 'failed');
+    const writes = () => requests.filter(request => request.path.endsWith('/batch-upsert') &&
+      request.body.batches[0].objects[0].id === 'I953');
+    assert.equal(writes().length, 1);
+    const retried = await service.runProductSyncRelease(release.id, { user, allowFuture: true });
+    assert.equal(retried.actions[0].status, 'completed');
+    assert.equal(writes().length, 1, 'Confirmed checkout updates are never resent.');
+    const confirmed = squareObjects.get('I953').item_data;
+    assert.equal(confirmed.skip_modifier_screen, false);
+    assert.deepEqual(confirmed.variations[1], sibling);
+    const [[cached]] = await pool.query("SELECT raw_json FROM square_catalog_items WHERE square_item_id='I953'");
+    assert.equal(JSON.parse(cached.raw_json).item_data.skip_modifier_screen, false);
+
+    await pool.query("UPDATE product_pricing_profiles SET unit_of_measure='each' WHERE product_id=953");
+    const changed = await audit([953], [], { platforms: ['square'] });
+    assert.equal(changed.rows.length, 0);
+    const [blocked] = (await service.listProductSyncActions(changed.audit.id, { status: 'blocked' })).rows;
+    assert.match(blocked.message, /shared Square variation requires/);
+  });
   await t.test('active enterprise pricing can recheck and repair drift with coordinated approvals', async () => {
     await product(960);
     Object.assign(process.env, { LL_PRICE_LIST_CSA_MEMBERS_ID: '2', LL_PRICE_LIST_HERDSHARE_ID: '3', LL_PRICE_LIST_SNAP_ID: '4' });

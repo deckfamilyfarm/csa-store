@@ -2380,6 +2380,7 @@ const SQUARE_TABLE_STATEMENTS = [
       package_id INT NOT NULL,
       square_item_id VARCHAR(255) NOT NULL,
       square_variation_id VARCHAR(255) NOT NULL,
+      shared_package_ids LONGTEXT,
       match_score DECIMAL(5, 4),
       match_notes TEXT,
       approved_by_user_id INT,
@@ -2675,6 +2676,13 @@ async function runLocalLineSchemaBootstrap(connection) {
 async function runSquareSchemaBootstrap(connection) {
   for (const statement of SQUARE_TABLE_STATEMENTS) {
     await connection.query(statement);
+  }
+  if (!await columnExists(connection, "square_variation_links", "shared_package_ids")) {
+    try {
+      await connection.query("ALTER TABLE square_variation_links ADD COLUMN shared_package_ids LONGTEXT");
+    } catch (error) {
+      if (error.code !== "ER_DUP_FIELDNAME") throw error;
+    }
   }
 
   for (const indexDefinition of SQUARE_INDEX_STATEMENTS) {

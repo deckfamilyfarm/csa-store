@@ -239,9 +239,10 @@ export function AdminSquareSection({
     setLoadingAction(`unlink-${row.packageId}`);
     try {
       await adminPost("square/matches/unlink", token, {
-        packageId: row.packageId
+        packageId: row.packageId,
+        ...(row.linked?.sharedPackageIds ? { unlinkShared: true } : {})
       });
-      setMessage(`Unlinked ${row.productName} / ${row.packageName}.`);
+      setMessage(row.linked?.sharedPackageIds ? `Unlinked the shared per-pound option for ${row.productName}.` : `Unlinked ${row.productName} / ${row.packageName}.`);
       onMatchesChanged?.();
       await Promise.all([loadMatches(), loadStatus()]);
     } catch (nextError) {
@@ -269,7 +270,8 @@ export function AdminSquareSection({
     try {
       const result = await adminPost(`square/products/${creation.id}/create`, token, {});
       setCreation(null);
-      setMessage(`Created ${result.productName} in Square and linked ${result.variations.length} package${result.variations.length === 1 ? "" : "s"}.`);
+      const packageCount = result.variations.reduce((count, row) => count + (row.sharedPackageIds?.length || 1), 0);
+      setMessage(`Created ${result.productName} in Square and linked ${packageCount} package${packageCount === 1 ? "" : "s"}.`);
       onMatchesChanged?.();
       await Promise.all([loadMatches(), loadStatus()]);
     } catch (nextError) {
@@ -539,7 +541,7 @@ export function AdminSquareSection({
                     </td>
                     <td>
                       <div>{getLinkedLabel(row.linked)}</div>
-                      {row.linked && <div className="small">Confirmed link</div>}
+                      {row.linked && <div className="small">{row.linked.sharedPackageIds ? `Shared per-pound option · ${row.linked.sharedPackageIds.length} packages` : "Confirmed link"}</div>}
                       {row.linked?.sku ? <div className="small">SKU {row.linked.sku}</div> : null}
                     </td>
                     <td>
@@ -547,7 +549,7 @@ export function AdminSquareSection({
                         <>
                           <div>{getCandidateLabel(candidate)}</div>
                           {candidate.sku ? <div className="small">SKU {candidate.sku}</div> : null}
-                          {choices.length > 1 ? (
+                          {!row.linked?.sharedPackageIds && choices.length > 1 ? (
                             <select
                               className="input compact-input"
                               value={candidate.squareVariationId}
@@ -584,14 +586,14 @@ export function AdminSquareSection({
                     <td>{candidate ? formatCents(candidate.priceAmount, candidate.currency) : ""}</td>
                     <td>
                       <div className="admin-actions">
-                        <button
+                        {!row.linked?.sharedPackageIds && <button
                           className="button alt"
                           type="button"
                           onClick={() => canPushSquare ? handleLinkAndUpdate(row, candidate) : handleApprove(row, candidate)}
                           disabled={busy || rowBusy || !canPullSquare || (canPushSquare ? (!status?.enabled || (!progress && (!canPublishPrice || priceMatches))) : (Boolean(progress) || !candidate || selectedIsLinked))}
                         >
                           {rowBusy ? "Working…" : progress ? "Resume link & price update" : !canPushSquare ? selectedIsLinked ? "Link confirmed" : "Confirm link only" : priceMatches ? "Linked · price matches" : selectedIsLinked ? "Update Square price" : row.linked ? "Relink & update Square price" : "Link & update Square price"}
-                        </button>
+                        </button>}
                         {!row.linked && <button className="button" type="button" onClick={() => handleCreationPreview(row)} disabled={busy || Boolean(progress) || !canPullSquare || !canPushSquare || !status?.enabled}>Create in Square</button>}
                         {row.linked ? (
                           <button
@@ -600,7 +602,7 @@ export function AdminSquareSection({
                             onClick={() => handleUnlink(row)}
                             disabled={busy || rowBusy || Boolean(progress) || !canPullSquare}
                           >
-                            Unlink
+                            {row.linked.sharedPackageIds ? "Unlink shared option" : "Unlink"}
                           </button>
                         ) : null}
                       </div>
@@ -629,7 +631,8 @@ export function AdminSquareSection({
         <p>Create <strong>{creation.productName}</strong> with these variations in Square ({creation.environment}), then link each CSA package.</p>
         {creation.presentAtAllLocations && <p className="small">The item and all variations will be available at all Square locations.</p>}
         {creation.squareCategory && <p>Square category: {creation.squareCategory.categories.map(row => row.name).join(', ')}</p>}
-        <div className="table-wrap"><table className="admin-table"><thead><tr><th>Variation</th><th>SKU</th><th>Price</th><th>Price basis</th></tr></thead><tbody>{creation.variations.map(row => <tr key={row.packageId}><td>{row.name}</td><td>{row.sku || "—"}</td><td>{formatCents(row.amount, row.currency)}{row.unit ? ` / ${row.unit}` : ""}</td><td>{formatPriceBasis(row.priceBasis)}</td></tr>)}</tbody></table></div>
+        {creation.openCheckoutDetails && <p>Square opens item details for weight entry in supported checkout modes.</p>}
+        <div className="table-wrap"><table className="admin-table"><thead><tr><th>Variation</th><th>SKU</th><th>Price</th><th>Price basis</th></tr></thead><tbody>{creation.variations.map(row => <tr key={row.packageId}><td>{row.name}{row.sharedPackageNames && <div className="small">{row.sharedPackageNames.join(', ')}</div>}</td><td>{row.sku || "—"}</td><td>{formatCents(row.amount, row.currency)}{row.unit ? ` / ${row.unit}` : ""}</td><td>{formatPriceBasis(row.priceBasis)}</td></tr>)}</tbody></table></div>
         <p className="small">This adds a catalog item with all of this product’s packages. Manage photos, taxes, inventory, and online availability in Square.</p>
         {creation.resuming && <p className="small">A previous creation is awaiting confirmation. Continue to finish that same request.</p>}
         {(creationError || creation.error) && <div className="form-message error" role="alert">{creationError || creation.error}</div>}

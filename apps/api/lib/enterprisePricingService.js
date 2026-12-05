@@ -12,6 +12,7 @@ import { readMigrationCatalog } from "./enterprisePricingMigration.js";
 import { matchesPricingSyncFilter, pricingSyncStatus, readPricingChannelRecords } from "./enterprisePricingSyncStatus.js";
 import { compareLocalChannelPrices } from "./enterprisePricingComparison.js";
 import { localLineSaleSnapshot } from "./localLinePricePublication.js";
+import { squareLinkCoversPackage } from './squarePackageLinks.js';
 
 const parse = (value) => typeof value === "string" ? JSON.parse(value) : value;
 const id = (value, label = "ID") => {
@@ -936,8 +937,9 @@ export async function enterprisePricingMigrationReport({ limit = 1000 } = {}) {
     const legacy = computeProductPricingSnapshot({ product: detail.product, packages: legacyPackages, packageMetaByPackageId, vendor, profile });
     const [localLine] = hasLocalLineCache ? await getPool().query(`SELECT package_id AS packageId, price_list_name AS listName, final_price_cache AS price
       FROM local_line_price_list_entries WHERE product_id=? AND final_price_cache IS NOT NULL`, [product.id]) : [[]];
-    const [square] = await getPool().query(`SELECT l.package_id AS packageId, v.price_amount AS amount
-      FROM square_variation_links l JOIN square_catalog_variations v ON v.square_variation_id=l.square_variation_id
+    const [square] = await getPool().query(`SELECT p.id AS packageId, v.price_amount AS amount
+      FROM square_variation_links l JOIN packages p ON p.product_id=l.product_id AND ${squareLinkCoversPackage('l', 'p')}
+      JOIN square_catalog_variations v ON v.square_variation_id=l.square_variation_id
       WHERE l.product_id=? AND l.approved_at IS NOT NULL`, [product.id]);
     const remoteLists = new Map();
     for (const row of localLine) { if (!remoteLists.has(row.packageId)) remoteLists.set(row.packageId, []); remoteLists.get(row.packageId).push({ list: row.listName, price: Number(row.price) }); }

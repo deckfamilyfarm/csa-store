@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { expectedSquareUnit, planSquareUnit, unitChangeIssue } from './squarePricingUnits.js';
+import { sharedSquarePackageIds, sharedSquarePriceIssue } from './squarePackageLinks.js';
 import { ensureSquareSyncSchema, getPool } from "../db.js";
 import {
   getCustomerFacingSaleDiscount,
@@ -697,6 +698,7 @@ async function loadSquareLinks() {
         package_id AS packageId,
         square_item_id AS squareItemId,
         square_variation_id AS squareVariationId,
+        shared_package_ids AS sharedPackageIds,
         match_score AS matchScore,
         match_notes AS matchNotes,
         approved_by_user_id AS approvedByUserId,
@@ -716,7 +718,9 @@ export async function buildSquareMatchReview({ limitCandidates = 5, includeAllPr
     loadSquareVariationsForReview(),
     loadSquareLinks()
   ]);
-  const linkByPackageId = new Map(links.map((link) => [Number(link.packageId), link]));
+  for (const link of links) link.sharedPackageIds = sharedSquarePackageIds(link.sharedPackageIds);
+  const linkByPackageId = new Map(links.flatMap(link =>
+    (link.sharedPackageIds.length ? link.sharedPackageIds : [Number(link.packageId)]).map(id => [id, link])));
   const linkByVariationId = new Map(links.map((link) => [String(link.squareVariationId), link]));
   const variationById = new Map(squareVariations.map((variation) => [variation.squareVariationId, variation]));
   const searchTerms = String(search).toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -725,13 +729,14 @@ export async function buildSquareMatchReview({ limitCandidates = 5, includeAllPr
   const scopedPackages = localPackages.filter(row => scopedIds === null || scopedIds.has(Number(row.productId)));
   const { packagesByProductId, metaByPackageId } = await loadPackagesByProduct([...new Set(scopedPackages.map(row => Number(row.productId)))]);
   const rows = scopedPackages.map((localPackage) => {
-    const link = linkByPackageId.get(Number(localPackage.packageId)) || null;
+    const packageLink = linkByPackageId.get(Number(localPackage.packageId));
+    const link = Number(packageLink?.productId) === Number(localPackage.productId) ? packageLink : null;
     const linkedVariation = link ? variationById.get(link.squareVariationId) || null : null;
     const candidates = squareVariations
       .filter((variation) => {
         const variationLink = linkByVariationId.get(String(variation.squareVariationId));
         const label = `${variation.itemName || ''} ${variation.name || ''} ${variation.sku || ''}`.toLowerCase();
-        return (!variationLink || Number(variationLink.packageId) === Number(localPackage.packageId))
+        return (!variationLink || variationLink === link)
           && searchTerms.every(term => label.includes(term));
       })
       .map((variation) => ({
@@ -773,7 +778,8 @@ export async function buildSquareMatchReview({ limitCandidates = 5, includeAllPr
             currency: linkedVariation?.currency || null,
             pricingType: linkedVariation?.pricingType || "",
             matchScore: toNumber(link.matchScore),
-            approvedAt: link.approvedAt
+            approvedAt: link.approvedAt,
+            ...(link.sharedPackageIds.length ? { sharedPackageIds: link.sharedPackageIds, primaryPackageId: Number(link.packageId) } : {})
           }
         : null,
       candidates
@@ -801,99 +807,57 @@ export async function approveSquareVariationLink({
   userId = null
 }) {
   await ensureSquareSyncSchema();
-  const pool = getPool();
-  const [[packageRow]] = await pool.query(
-    "SELECT id, product_id AS productId FROM packages WHERE id = ? AND product_id = ? LIMIT 1",
-    [packageId, productId]
-  );
-  if (!packageRow) {
-    throw new Error("Local package not found for this product.");
+  const connection = await getPool().getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.query("SELECT id FROM products WHERE id=? FOR UPDATE", [productId]);
+    const [[pkg]] = await connection.query("SELECT id FROM packages WHERE id=? AND product_id=? FOR UPDATE", [packageId, productId]);
+    if (!pkg) throw new Error("Local package not found for this product.");
+    const [[variation]] = await connection.query(`SELECT square_variation_id FROM square_catalog_variations
+      WHERE square_variation_id=? AND square_item_id=? AND COALESCE(is_deleted,0)=0`, [squareVariationId, squareItemId]);
+    if (!variation) throw new Error("Square variation not found in the cached catalog.");
+    const [links] = await connection.query(`SELECT id, package_id, square_item_id, square_variation_id, shared_package_ids
+      FROM square_variation_links WHERE product_id=?`, [productId]);
+    const shared = links.find(link => sharedSquarePackageIds(link.shared_package_ids).includes(packageId));
+    if (shared) {
+      if (shared.square_variation_id !== squareVariationId || shared.square_item_id !== squareItemId) {
+        throw new Error("Unlink the shared per-pound option in Square Matches before changing its package links.");
+      }
+    } else {
+      const existing = links.find(link => Number(link.package_id) === packageId);
+      const now = new Date();
+      const values = [squareItemId, squareVariationId, toNumber(matchScore), userId || null, now, now];
+      if (existing) await connection.query(`UPDATE square_variation_links SET square_item_id=?,square_variation_id=?,match_score=?,
+        approved_by_user_id=?,approved_at=?,updated_at=? WHERE id=?`, [...values, existing.id]);
+      else await connection.query(`INSERT INTO square_variation_links (square_item_id,square_variation_id,match_score,
+        approved_by_user_id,approved_at,updated_at,product_id,package_id,created_at) VALUES (?,?,?,?,?,?,?,?,?)`,
+      [...values, productId, packageId, now]);
+    }
+    await connection.commit();
+    return { ok: true };
+  } catch (error) {
+    await connection.rollback();
+    if (error.code === 'ER_DUP_ENTRY') throw new Error("That Square variation is already linked to another package.");
+    throw error;
+  } finally {
+    connection.release();
   }
-
-  const [[variationRow]] = await pool.query(
-    `
-      SELECT
-        sv.square_variation_id AS squareVariationId,
-        sv.square_item_id AS squareItemId
-      FROM square_catalog_variations sv
-      WHERE sv.square_variation_id = ?
-        AND sv.square_item_id = ?
-        AND COALESCE(sv.is_deleted, 0) = 0
-      LIMIT 1
-    `,
-    [squareVariationId, squareItemId]
-  );
-  if (!variationRow) {
-    throw new Error("Square variation not found in the cached catalog.");
-  }
-
-  const [[existingVariationLink]] = await pool.query(
-    `
-      SELECT package_id AS packageId
-      FROM square_variation_links
-      WHERE square_variation_id = ?
-        AND package_id <> ?
-      LIMIT 1
-    `,
-    [squareVariationId, packageId]
-  );
-  if (existingVariationLink) {
-    throw new Error("That Square variation is already linked to another package.");
-  }
-
-  const now = new Date();
-  await pool.query(
-    `
-      INSERT INTO square_variation_links (
-        product_id,
-        package_id,
-        square_item_id,
-        square_variation_id,
-        match_score,
-        approved_by_user_id,
-        approved_at,
-        created_at,
-        updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON DUPLICATE KEY UPDATE
-        product_id = VALUES(product_id),
-        square_item_id = VALUES(square_item_id),
-        square_variation_id = VALUES(square_variation_id),
-        match_score = VALUES(match_score),
-        approved_by_user_id = VALUES(approved_by_user_id),
-        approved_at = VALUES(approved_at),
-        updated_at = VALUES(updated_at)
-    `,
-    [
-      productId,
-      packageId,
-      squareItemId,
-      squareVariationId,
-      toNumber(matchScore),
-      userId || null,
-      now,
-      now,
-      now
-    ]
-  );
-
-  return { ok: true };
 }
 
-export async function unlinkSquareVariation({ packageId, squareVariationId }) {
+export async function unlinkSquareVariation({ packageId, squareVariationId, unlinkShared = false }) {
   await ensureSquareSyncSchema();
   if (!packageId && !squareVariationId) {
     throw new Error("Package id or Square variation id is required.");
   }
 
-  if (packageId) {
-    await getPool().query("DELETE FROM square_variation_links WHERE package_id = ?", [packageId]);
-    return { ok: true };
+  const where = packageId ? `(package_id=? OR (product_id=(SELECT product_id FROM packages WHERE id=?)
+      AND JSON_CONTAINS(shared_package_ids, ?)))` : 'square_variation_id=?';
+  const params = packageId ? [packageId, packageId, JSON.stringify(Number(packageId))] : [squareVariationId];
+  if (!unlinkShared) {
+    const [[shared]] = await getPool().query(`SELECT id FROM square_variation_links WHERE ${where} AND shared_package_ids IS NOT NULL`, params);
+    if (shared) throw new Error("Choose Unlink shared option to remove all package links for this per-pound option.");
   }
-
-  await getPool().query("DELETE FROM square_variation_links WHERE square_variation_id = ?", [
-    squareVariationId
-  ]);
+  await getPool().query(`DELETE FROM square_variation_links WHERE ${where}${unlinkShared ? '' : ' AND shared_package_ids IS NULL'}`, params);
   return { ok: true };
 }
 
@@ -901,8 +865,8 @@ async function loadApprovedSquarePricingRows(packageIds = [], { includeAllProduc
   const params = [];
   let packageFilter = "";
   if (packageIds.length) {
-    packageFilter = `AND l.package_id IN (${placeholders(packageIds)})`;
-    params.push(...packageIds);
+    packageFilter = `AND (l.package_id IN (${placeholders(packageIds)}) OR JSON_OVERLAPS(l.shared_package_ids, ?))`;
+    params.push(...packageIds, JSON.stringify(packageIds.map(Number)));
   }
 
   const [rows] = await getPool().query(
@@ -914,6 +878,7 @@ async function loadApprovedSquarePricingRows(packageIds = [], { includeAllProduc
         l.package_id AS packageId,
         l.square_item_id AS squareItemId,
         l.square_variation_id AS squareVariationId,
+        l.shared_package_ids AS sharedPackageIds,
         p.name AS productName,
         p.description AS productDescription,
         p.visible AS productVisible,
@@ -941,6 +906,7 @@ async function loadApprovedSquarePricingRows(packageIds = [], { includeAllProduc
         ps.on_sale AS saleOnSale,
         ps.sale_discount AS saleSaleDiscount,
         si.name AS squareItemName,
+        si.raw_json AS squareItemRawJson,
         sv.name AS squareVariationName,
         sv.sku AS squareSku,
         sv.pricing_type AS squarePricingType,
@@ -1168,6 +1134,8 @@ function buildSquarePriceAuditRow(row, packagesByProductId, metaByPackageId, mea
   if (locationPriceIssue) issues.push(locationPriceIssue);
   const unitPlan = planSquareUnit(expectedSquareUnit(resolvedProfile.usesSourcePricing, row.unitOfMeasure), remote, measurementUnits);
   issues.push(...unitPlan.issues);
+  const sharedIssue = sharedSquarePriceIssue(sharedSquarePackageIds(row.sharedPackageIds), productPackages, unitPlan.expectedUnit);
+  if (sharedIssue) issues.push(sharedIssue);
   const proposedAmount = dollarsToCents(squareRetail.price);
   if (proposedAmount === null || !Number.isFinite(Number(proposedAmount)) || proposedAmount < 0) {
     issues.push("Local store retail price for Square could not be calculated.");
@@ -1302,6 +1270,21 @@ function buildVariationUpdateObject(latestVariation, proposedAmount, currency, m
     currency
   };
   return nextObject;
+}
+
+export function squareCheckoutDetails(item) {
+  return item?.type === 'ITEM' && !item.is_deleted && item.item_data && !item.item_data.is_archived
+    ? item.item_data.skip_modifier_screen !== true : null;
+}
+
+export function buildSquareCheckoutUpdate(item, variation) {
+  const linked = item?.item_data?.variations?.find(row => row.id === variation.id);
+  if (squareCheckoutDetails(item) === null || !item.version || !linked ||
+    linked.version !== variation.version || variation.item_variation_data?.item_id !== item.id) {
+    throw new Error('Square item or variation changed. Refresh the catalog and review weight checkout again.');
+  }
+  return { ...item, item_data: { ...item.item_data, skip_modifier_screen: false,
+    variations: item.item_data.variations.map(row => row.id === variation.id ? variation : row) } };
 }
 
 export async function applySquarePrices({ packageIds = [], userId = null, includeAllProducts = false } = {}) {

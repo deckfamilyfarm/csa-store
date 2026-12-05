@@ -146,17 +146,19 @@ export function ProductSquareSetup({ productId, token, roles = [], data, dirty, 
             <strong>{row.packageName || 'Package'}</strong>
             <p>Saved Square price: {money(savedPrice?.squareVariationCents)}{data?.input?.pricingUnit ? ` / ${data.input.pricingUnit}` : ''}</p>
             <p>{availableSquareLink(row) ? `Linked: ${label(row.linked)}` : row.linked ? 'The linked Square variation is unavailable. Refresh the catalog and review a replacement.' : 'Not linked to Square.'}</p>
-            <div className="product-square-variation-choice"><label htmlFor={`product-square-variation-${productId}-${row.packageId}`}>Square variation for {row.packageName || 'this package'}</label>
-              <select id={`product-square-variation-${productId}-${row.packageId}`} className="input" value={selected} onChange={e => setSelections(value => ({ ...value, [row.packageId]: e.target.value }))} disabled={disabled || !canLink}>
-                <option value="">Choose an existing Square variation</option>
-                {choices.map(choice => <option key={choice.squareVariationId} value={choice.squareVariationId}>{label(choice)} · {money(choice.priceAmount, choice.currency || 'USD')}</option>)}
-              </select>
-            </div>
-            {candidate && <p className="small">Last known Square price: {money(candidate.priceAmount, candidate.currency || 'USD')}. Sync checks the live price and selling unit before publishing.</p>}
-            <button type="button" className="button alt" onClick={() => approveLink(row, candidate)} disabled={disabled || !canLink || !candidate || sameLink || !setup.enabled}>
-              {sameLink ? 'Link confirmed' : row.linked ? 'Approve replacement link' : 'Approve Square link'}
-            </button>
-            {!choices.length && <p className="small">No matching variations found. Try another search, refresh the catalog, or review creating a new item.</p>}
+            {row.linked?.sharedPackageIds ? <p className="small">This per-pound Square option covers {row.linked.sharedPackageIds.length} packages. Manage the shared link in Square Matches.</p> : <>
+              <div className="product-square-variation-choice"><label htmlFor={`product-square-variation-${productId}-${row.packageId}`}>Square variation for {row.packageName || 'this package'}</label>
+                <select id={`product-square-variation-${productId}-${row.packageId}`} className="input" value={selected} onChange={e => setSelections(value => ({ ...value, [row.packageId]: e.target.value }))} disabled={disabled || !canLink}>
+                  <option value="">Choose an existing Square variation</option>
+                  {choices.map(choice => <option key={choice.squareVariationId} value={choice.squareVariationId}>{label(choice)} · {money(choice.priceAmount, choice.currency || 'USD')}</option>)}
+                </select>
+              </div>
+              {candidate && <p className="small">Last known Square price: {money(candidate.priceAmount, candidate.currency || 'USD')}. Sync checks the live price and selling unit before publishing.</p>}
+              <button type="button" className="button alt" onClick={() => approveLink(row, candidate)} disabled={disabled || !canLink || !candidate || sameLink || !setup.enabled}>
+                {sameLink ? 'Link confirmed' : row.linked ? 'Approve replacement link' : 'Approve Square link'}
+              </button>
+              {!choices.length && <p className="small">No matching variations found. Try another search, refresh the catalog, or review creating a new item.</p>}
+            </>}
           </div>;
         })}
         {!creation && missing.length > 0 && <div className="admin-actions">
@@ -172,8 +174,9 @@ export function ProductSquareSetup({ productId, token, roles = [], data, dirty, 
         <p>Create <strong>{creation.productName}</strong> in Square ({creation.environment}) and link these packages.</p>
         {creation.presentAtAllLocations && <p className="small">The item and variations will be available at all Square locations.</p>}
         {creation.squareCategory && <p>Square category: {creation.squareCategory.categories.map(row => row.name).join(', ')}</p>}
-        <div className="table-wrap"><table className="admin-table"><thead><tr><th>Package</th><th>Square price</th><th>Selling unit</th></tr></thead><tbody>
-          {creation.variations.map(row => <tr key={row.packageId}><td>{row.name}</td><td>{money(row.amount, row.currency)}</td><td>{row.unit || row.sellingUnit?.unit || 'each/package'}</td></tr>)}
+        {creation.openCheckoutDetails && <p>Square opens item details for weight entry in supported checkout modes.</p>}
+        <div className="table-wrap"><table className="admin-table"><thead><tr><th>Square variation</th><th>Square price</th><th>Selling unit</th></tr></thead><tbody>
+          {creation.variations.map(row => <tr key={row.packageId}><td>{row.name}{row.sharedPackageNames && <small className="sync-basket-label">{row.sharedPackageNames.join(', ')}</small>}</td><td>{money(row.amount, row.currency)}</td><td>{row.unit || row.sellingUnit?.unit || 'each/package'}</td></tr>)}
         </tbody></table></div>
         {recoverableSquareCreation(creation) && <p>The previous request is awaiting confirmation. Continue to finish linking that same item.</p>}
         {creation.error && <p role="alert">{creation.error}</p>}

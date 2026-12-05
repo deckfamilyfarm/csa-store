@@ -13,6 +13,15 @@ test('price-only match approval cannot silently approve a missing pound unit', a
   assert(!h.posts.some(p => p.path === 'product-sync/releases'));
 });
 
+test('price-only match approval leaves a weight checkout change for Product Sync review', async () => {
+  const h = harness({ action: { ...action, display: {
+    current: { price: 21.5, currency: 'USD', sellingUnit: 'lb', checkoutScreen: 'Skip item details' },
+    proposed: { price: 15.5, currency: 'USD', sellingUnit: 'lb', checkoutScreen: 'Open item details' }
+  } } });
+  await assert.rejects(publishSquareMatch(newSquareMatchPublication(row, candidate), h.deps), /review and approve the Square weight checkout/);
+  assert(!h.posts.some(p => p.path === 'product-sync/releases'));
+});
+
 function harness(options = {}) {
   const posts = [], gets = [], checkpoints = [];
   const deps = {

@@ -8,6 +8,7 @@ import { expectedSquareUnit, planSquareUnit, squareUnitSnapshot } from './square
 import { same } from './productSyncCore.js';
 import { ensureEnterprisePricingSchema } from './enterprisePricingSchema.js';
 import { squareCategoryForCreation, verifyCreatedSquareCategories } from './squareCategoryCrosswalk.js';
+import { packageSquareSkus, sharedSquarePackageIds } from './squarePackageLinks.js';
 
 const parse = value => typeof value === "string" ? JSON.parse(value) : value;
 const fail = (message, status = 409) => Object.assign(new Error(message), { status });
@@ -48,7 +49,7 @@ export function buildSquareCreationPreview(source, packages, metaByPackageId = n
     packageMetaByPackageId: metaByPackageId, vendor: source.vendor
   });
   if (profile?.usesSourcePricing && (source.profile?.sourceUnitPrice == null || source.profile.sourceUnitPrice === "")) throw fail("Set the product’s Retail Price before creating it in Square.", 400);
-  const variations = [...packages].sort((a, b) => a.id - b.id).map(pkg => {
+  const packageRates = [...packages].sort((a, b) => a.id - b.id).map(pkg => {
     // Enterprise creations use regular approved rates. Managed Square sales
     // are published separately after the new variations have been linked.
     const price = revision ? null : computeSquareRetailPackagePrice({ ...profile, saleDiscount: getCustomerFacingSaleDiscount(profile) }, pkg);
@@ -61,10 +62,19 @@ export function buildSquareCreationPreview(source, packages, metaByPackageId = n
       sku: String(pkg.packageCode || "").trim(), amount, currency: getSquareConfig().currency, priceBasis: revision ? 'enterprise-pricing' : price.basis,
       unit: unitPlan.expectedUnit, sellingUnit: unitPlan.proposed };
   });
+  const openCheckoutDetails = packageRates.some(row => row.unit === 'lb');
+  const first = packageRates[0];
+  const skus = packageSquareSkus(packages);
+  const equivalentPounds = skus.size <= 1 && packageRates.every(row =>
+    row.unit === 'lb' && row.amount === first.amount && row.currency === first.currency && row.sellingUnit.id === first.sellingUnit.id);
+  const variations = equivalentPounds ? [{ ...first, name: 'By the Pound', sku: packageRates.find(row => row.sku)?.sku || '',
+    ...(packageRates.length > 1 ? { sharedPackageIds: packageRates.map(row => row.packageId),
+      sharedPackageNames: packageRates.map(row => row.name) } : {}) }] : packageRates;
   if (new Set(variations.map(row => normalize(row.name))).size !== variations.length) throw fail("Give each package a distinct name before creating Square variations.", 400);
   return { productId: Number(source.productId), productName: source.productName.trim(), vendorName: source.vendorName,
     environment: getSquareConfig().environment, presentAtAllLocations: true,
-    ...(revision ? { enterpriseRevisionId: Number(revision.id) } : {}), variations };
+    ...(revision ? { enterpriseRevisionId: Number(revision.id) } : {}),
+    ...(openCheckoutDetails ? { openCheckoutDetails } : {}), variations };
 }
 
 export function squareCreationRequest(preview, id) {
@@ -72,6 +82,7 @@ export function squareCreationRequest(preview, id) {
   const itemId = `#product-${preview.productId}`;
   return { idempotency_key: id, object: { type: "ITEM", id: itemId, ...availability, item_data: {
     name: preview.productName, product_type: "REGULAR",
+    ...(preview.openCheckoutDetails ? { skip_modifier_screen: false } : {}),
     ...(preview.squareCategory ? { categories: preview.squareCategory.categoryIds.map(id => ({id})),
       reporting_category: {id:preview.squareCategory.reportingCategoryId} } : {}),
     variations: preview.variations.map(row => ({ type: "ITEM_VARIATION", id: `#package-${row.packageId}`, ...availability,
@@ -164,6 +175,8 @@ export function creationLinks(preview, result, confirmed) {
     || confirmed.item_data?.name !== preview.productName) throw fail("The created Square item needs review before links can be saved.");
   verifyCreatedSquareCategories(preview.squareCategory, confirmed);
   const variations = confirmed.item_data?.variations || [];
+  if (preview.openCheckoutDetails && (confirmed.item_data.skip_modifier_screen === true ||
+    variations.length !== preview.variations.length)) throw fail("Square has not confirmed the approved weight checkout setup.");
   // Older in-flight requests retain their approved location settings when retried.
   if (preview.presentAtAllLocations && [confirmed, ...variations].some(object =>
     object.present_at_all_locations !== true || object.absent_at_location_ids?.length)) {
@@ -178,7 +191,9 @@ export function creationLinks(preview, result, confirmed) {
       || (row.sellingUnit && (data.measurement_unit_id || null) !== row.sellingUnit.id)) {
       throw fail("Square creation could not be confirmed. Retry to finish linking the same item.");
     }
-    return { productId: preview.productId, packageId: row.packageId, itemId, variationId };
+    if (preview.openCheckoutDetails && data.sellable === false) throw fail("Square has not confirmed a sellable weight option.");
+    return { productId: preview.productId, packageId: row.packageId, itemId, variationId,
+      ...(row.sharedPackageIds ? { sharedPackageIds: row.sharedPackageIds } : {}) };
   });
 }
 
@@ -226,16 +241,24 @@ export async function applySquareProductCreation(id, userId) {
       const links = creationLinks(preview, result, remote.object);
       await connection.beginTransaction();
       try {
+        await connection.query("SELECT id FROM products WHERE id=? FOR UPDATE", [saved.product_id]);
         const [packages] = await connection.query("SELECT id FROM packages WHERE product_id=? FOR UPDATE", [saved.product_id]);
-        const [existing] = await connection.query("SELECT package_id,square_variation_id FROM square_variation_links WHERE product_id=? FOR UPDATE", [saved.product_id]);
-        if (links.some(link => !packages.some(pkg => Number(pkg.id) === link.packageId)
-          || existing.some(row => Number(row.package_id) === link.packageId && row.square_variation_id !== link.variationId))) throw fail("Local packages or links changed. The Square item was created; review its links before continuing.");
+        const [existing] = await connection.query("SELECT package_id,square_variation_id,shared_package_ids FROM square_variation_links WHERE product_id=? FOR UPDATE", [saved.product_id]);
+        const coveredIds = links.flatMap(link => link.sharedPackageIds || [link.packageId]);
+        if (coveredIds.some(id => !packages.some(pkg => Number(pkg.id) === id)) ||
+          existing.some(row => {
+            const shared = sharedSquarePackageIds(row.shared_package_ids);
+            const overlapping = (shared.length ? shared : [Number(row.package_id)]).some(id => coveredIds.includes(id));
+            return overlapping && !links.some(link => Number(row.package_id) === link.packageId &&
+              row.square_variation_id === link.variationId && same(shared, link.sharedPackageIds || []));
+          })) throw fail("Local packages or links changed. The Square item was created; review its links before continuing.");
         await upsertReturnedSquareObjects(connection, [remote.object], new Date());
         for (const link of links) {
           if (existing.some(row => Number(row.package_id) === link.packageId)) continue;
           await connection.query(`INSERT INTO square_variation_links (product_id,package_id,square_item_id,square_variation_id,
-            approved_by_user_id,approved_at,created_at,updated_at) VALUES (?,?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP(),UTC_TIMESTAMP())`,
-          [link.productId, link.packageId, link.itemId, link.variationId, userId || null]);
+            shared_package_ids,approved_by_user_id,approved_at,created_at,updated_at) VALUES (?,?,?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP(),UTC_TIMESTAMP())`,
+          [link.productId, link.packageId, link.itemId, link.variationId,
+            link.sharedPackageIds ? JSON.stringify(link.sharedPackageIds) : null, userId || null]);
         }
         await connection.query("UPDATE square_product_creations SET status='completed',last_error=NULL,updated_at=UTC_TIMESTAMP() WHERE id=?", [id]);
         await connection.commit();

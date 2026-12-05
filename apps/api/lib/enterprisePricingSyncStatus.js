@@ -2,6 +2,7 @@ import { isRetiredLocalLineList, expectedLocalLineLists } from "./localLinePrici
 import { salePrice } from './enterpriseProductSales.js';
 import { promotionIsActive, promotionEndTime } from './enterprisePromotionsCore.js';
 import { compareLocalChannelPrices } from './enterprisePricingComparison.js';
+import { squareLinkCoversPackage } from './squarePackageLinks.js';
 
 const parse = value => {
   try { return typeof value === 'string' ? JSON.parse(value) : value; } catch { return null; }
@@ -24,9 +25,11 @@ export async function readPricingChannelRecords(pool, productIds) {
     pool.query(`SELECT product_id AS productId,package_id AS packageId,price_list_name AS listName,local_line_price_list_id AS listId,
       final_price_cache AS finalPrice,adjustment_type AS adjustmentType,adjustment_value AS adjustmentValue
       FROM local_line_price_list_entries WHERE product_id IN (?)`, [productIds]),
-    pool.query(`SELECT l.product_id AS productId,l.package_id AS packageId,v.price_amount AS priceCents,
-      v.is_deleted AS isDeleted,v.raw_json AS rawJson
-      FROM square_variation_links l LEFT JOIN square_catalog_variations v ON v.square_variation_id=l.square_variation_id
+    pool.query(`SELECT l.product_id AS productId,p.id AS packageId,v.price_amount AS priceCents,
+      v.is_deleted AS isDeleted,v.raw_json AS rawJson,i.raw_json AS itemRawJson
+      FROM square_variation_links l JOIN packages p ON p.product_id=l.product_id AND ${squareLinkCoversPackage('l', 'p')}
+      LEFT JOIN square_catalog_variations v ON v.square_variation_id=l.square_variation_id
+      LEFT JOIN square_catalog_items i ON i.square_item_id=l.square_item_id
       WHERE l.product_id IN (?) AND l.approved_at IS NOT NULL`, [productIds])
   ]);
   for (const row of packages) {
@@ -73,6 +76,7 @@ export function pricingSyncStatus({ input, output, publications = [], promotions
         const data = parse(price.rawJson)?.item_variation_data;
         if (data && !data.measurement_unit_id && input.pricingUnit === 'lb') reasons.push('Square selling unit needs updating');
         else if ((!data || data.measurement_unit_id) && publication?.status !== 'verified') reasons.push('Square selling unit needs checking');
+        if (input.pricingUnit === 'lb' && parse(price.itemRawJson)?.item_data?.skip_modifier_screen === true) reasons.push('Square weight checkout needs updating');
         if (data?.location_overrides?.some(location => location.price_money)) reasons.push('Square location price needs checking');
       }
     } else {

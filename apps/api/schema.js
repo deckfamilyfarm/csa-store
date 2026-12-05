@@ -1455,6 +1455,7 @@ export const squareVariationLinks = mysqlTable(
     packageId: int("package_id").notNull(),
     squareItemId: varchar("square_item_id", { length: 255 }).notNull(),
     squareVariationId: varchar("square_variation_id", { length: 255 }).notNull(),
+    sharedPackageIds: longtext("shared_package_ids"),
     matchScore: decimal("match_score", { precision: 5, scale: 4 }),
     matchNotes: text("match_notes"),
     approvedByUserId: int("approved_by_user_id"),

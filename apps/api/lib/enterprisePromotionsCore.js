@@ -137,11 +137,17 @@ function localWallTime(value, timezone) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}:${parts.second}` };
 }
 
-export function buildSquarePromotionCatalogObjects(promotionId, promotion, variationIds) {
+export function buildSquarePromotionCatalogObjects(promotionId, promotion, variationIds, approvedShared = new Set()) {
   if (!promotion.channels.includes("square")) fail("Square is not a selected channel.");
-  const variations = [...new Set(variationIds.map(String).filter(Boolean))];
-  if (variations.length !== promotion.packageIds.length) fail("Each selected package needs an approved Square variation mapping.");
-  if (variations.length > 5000) fail("A Square product set supports at most 5,000 variations.");
+  const variations = new Set();
+  if (variationIds.length !== promotion.packageIds.length || variationIds.some(id => !id)) {
+    fail("Each selected package needs an approved Square variation mapping.");
+  }
+  for (const id of variationIds.map(String)) {
+    if (variations.has(id) && !approvedShared.has(id)) fail("Each selected package needs an approved Square variation mapping.");
+    variations.add(id);
+  }
+  if (variations.size > 5000) fail("A Square product set supports at most 5,000 variations.");
   const locations = promotion.squareLocationIds;
   const id = String(promotionId);
   const discountId = `#csa-promo-${id}-discount`, setId = `#csa-promo-${id}-set`;
@@ -151,7 +157,7 @@ export function buildSquarePromotionCatalogObjects(promotionId, promotion, varia
   const end = promotion.endAt == null ? null : localWallTime(promotion.endAt, promotion.timezone);
   return [
     { type: "DISCOUNT", id: discountId, ...common, discount_data: { name: `CSA ${id}: ${promotion.name || "Sale"}`, discount_type: "FIXED_PERCENTAGE", percentage: (promotion.discountBp / 100).toFixed(2) } },
-    { type: "PRODUCT_SET", id: setId, ...common, product_set_data: { product_ids_any: variations } },
+    { type: "PRODUCT_SET", id: setId, ...common, product_set_data: { product_ids_any: [...variations] } },
     // Native validity bounds support an optional end. No invented expiry or
     // unsupported iCalendar DTEND; previously frozen requests remain unchanged.
     { type: "PRICING_RULE", id: ruleId, ...common, pricing_rule_data: { name: `CSA ${id}: ${promotion.name || "Sale"}`,

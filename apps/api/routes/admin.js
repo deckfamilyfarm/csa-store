@@ -8604,7 +8604,8 @@ router.post("/square/matches/unlink", requireAdminPermission("square_pull"), asy
     await ensureSquareSyncSchema();
     const result = await unlinkSquareVariation({
       packageId: Number(req.body?.packageId) || null,
-      squareVariationId: req.body?.squareVariationId ? String(req.body.squareVariationId) : null
+      squareVariationId: req.body?.squareVariationId ? String(req.body.squareVariationId) : null,
+      unlinkShared: req.body?.unlinkShared === true
     });
     return res.json(result);
   } catch (error) {

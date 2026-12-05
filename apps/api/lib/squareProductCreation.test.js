@@ -9,9 +9,10 @@ const units = new Map([["LB", { id: "LB", type: "MEASUREMENT_UNIT", measurement_
 const previewFor = (product, packages) => buildSquareCreationPreview(product, packages, new Map(), units);
 const packages = [{ id: 70, name: "One pound", price: 35, numOfItems: 3, packageCode: "MB" }, { id: 71, name: "Two pounds", price: 70 }];
 
-test("creation uses discounted vendor retail per variation, without CSA factors, markups, or package weights", () => {
+test("creation uses one discounted vendor rate for equivalent pound sizes and retains each/package pricing", () => {
   const preview = previewFor(product, packages);
-  assert.deepEqual(preview.variations.map(row => row.amount), [900, 900]);
+  assert.deepEqual(preview.variations.map(row => row.amount), [900]);
+  assert.deepEqual(preview.variations[0].sharedPackageIds, [70, 71]);
   assert.ok(preview.variations.every(row => row.priceBasis === "vendor-retail-price"));
   const standard = buildSquareCreationPreview({ ...product, vendorName: "Other", vendor: { name: "Other" } }, packages);
   assert.deepEqual(standard.variations.map(row => row.amount), [3150, 6300]);
@@ -22,7 +23,7 @@ test("ineligible products, invalid prices, missing vendors, and ambiguous packag
     assert.throws(() => buildSquareCreationPreview(source, packages));
   }
   assert.throws(() => buildSquareCreationPreview(product, []));
-  assert.throws(() => previewFor(product, [packages[0], { ...packages[1], name: packages[0].name }]), /distinct name/);
+  assert.throws(() => previewFor(product, [packages[0], { ...packages[1], name: packages[0].name, packageCode: "DISTINCT" }]), /distinct name/);
   assert.throws(() => buildSquareCreationPreview({ ...product, profile: { sourceUnitPrice: -1 } }, packages), /valid retail price/);
 });
 test("creation freezes one item with temporary variation IDs and no stock, images, or online settings", () => {
@@ -30,9 +31,11 @@ test("creation freezes one item with temporary variation IDs and no stock, image
   const request = squareCreationRequest(preview, "stable-key");
   assert.equal(request.idempotency_key, "stable-key");
   assert.equal(request.object.id, "#product-7");
-  assert.equal(request.object.item_data.variations.length, 2);
+  assert.equal(request.object.item_data.skip_modifier_screen, false);
+  assert.equal(request.object.item_data.variations.length, 1);
+  assert.equal(request.object.item_data.variations[0].id, "#package-70");
   assert.deepEqual(request.object.item_data.variations[0].item_variation_data, {
-    item_id: "#product-7", name: "One pound", sku: "MB", measurement_unit_id: "LB", pricing_type: "FIXED_PRICING", price_money: { amount: 900, currency: "USD" }
+    item_id: "#product-7", name: "By the Pound", sku: "MB", measurement_unit_id: "LB", pricing_type: "FIXED_PRICING", price_money: { amount: 900, currency: "USD" }
   });
   assert.doesNotMatch(JSON.stringify(request), /track_inventory|ecom_visibility|image_ids|inventory_count/);
 });
@@ -56,7 +59,9 @@ test("links require matching IDs, parent, names, SKUs and confirmed frozen price
   confirmed.item_data.variations.forEach((row, i) => { row.id = `V${i}`; row.item_variation_data.item_id = "ITEM"; });
   const receipt = { id_mappings: [{ client_object_id: "#product-7", object_id: "ITEM" },
     ...packages.map((row, i) => ({ client_object_id: `#package-${row.id}`, object_id: `V${i}` }))] };
-  assert.equal(creationLinks(preview, receipt, confirmed).length, 2);
+  assert.deepEqual(creationLinks(preview, receipt, confirmed), [
+    { productId: 7, packageId: 70, itemId: 'ITEM', variationId: 'V0', sharedPackageIds: [70, 71] }
+  ]);
   for (const mutate of [
     obj => { obj.is_deleted = true; },
     obj => { delete obj.item_data.variations[0].item_variation_data.measurement_unit_id; },
@@ -65,11 +70,18 @@ test("links require matching IDs, parent, names, SKUs and confirmed frozen price
     obj => { obj.item_data.variations[0].absent_at_location_ids = ["excluded-location"]; },
     obj => { obj.item_data.variations[0].item_variation_data.price_money.amount++; },
     obj => { obj.item_data.variations[0].item_variation_data.item_id = "OTHER"; },
+    obj => { obj.item_data.skip_modifier_screen = true; },
+    obj => { obj.item_data.variations[0].item_variation_data.sellable = false; },
     obj => { obj.item_data.variations.pop(); }
   ]) { const changed = structuredClone(confirmed); mutate(changed); assert.throws(() => creationLinks(preview, receipt, changed)); }
   assert.throws(() => creationLinks(preview, { id_mappings: [] }, confirmed));
-  const legacyPreview = { ...preview }; delete legacyPreview.presentAtAllLocations;
-  const legacyItem = structuredClone(confirmed);
+  const legacyPreview = previewFor(product, [packages[0], { ...packages[1], packageCode: 'OTHER' }]);
+  delete legacyPreview.presentAtAllLocations;
+  delete legacyPreview.openCheckoutDetails;
+  const legacyItem = squareCreationRequest(legacyPreview, 'old-key').object;
+  legacyItem.id = 'ITEM';
+  legacyItem.item_data.skip_modifier_screen = true;
+  legacyItem.item_data.variations.forEach((row, i) => { row.id = `V${i}`; row.item_variation_data.item_id = 'ITEM'; });
   for (const object of [legacyItem, ...legacyItem.item_data.variations]) {
     object.present_at_all_locations = false; object.present_at_location_ids = ["original-location"];
   }
@@ -80,6 +92,7 @@ test("per-pound creation cannot omit a verified unit; per-each creations do not 
   assert.throws(() => buildSquareCreationPreview(product, packages), /pound unit/);
   const each = buildSquareCreationPreview({ ...product, profile: { ...product.profile, unitOfMeasure: "each" } }, packages);
   assert.equal(squareCreationRequest(each, "each-key").object.item_data.variations[0].item_variation_data.measurement_unit_id, undefined);
+  assert.equal(squareCreationRequest(each, "each-key").object.item_data.skip_modifier_screen, undefined);
 });
 
 const enterpriseRevision = { id: 17, status: 'partial', input: { squareEnabled: true, pricingUnit: 'lb' },
@@ -89,11 +102,21 @@ test('enterprise creation freezes the current revision, regular Square rates and
   const source = { ...product, profile: { sourceUnitPrice: 99, unitOfMeasure: 'each', onSale: 1, saleDiscount: 0.5 }, enterpriseRevision };
   const preview = previewFor(source, packages);
   assert.equal(preview.enterpriseRevisionId, 17);
-  assert.deepEqual(preview.variations.map(row => row.amount), [1200, 1200]);
+  assert.deepEqual(preview.variations.map(row => row.amount), [1200]);
   assert.ok(preview.variations.every(row => row.priceBasis === 'enterprise-pricing' && row.sellingUnit.id === 'LB'));
   assert.throws(() => buildSquareCreationPreview(source, packages), /pound unit/);
   const each = previewFor({ ...source, enterpriseRevision: { ...enterpriseRevision, input: { squareEnabled: true, pricingUnit: 'each' } } }, packages);
+  assert.equal(each.variations.length, 2);
   assert.ok(each.variations.every(row => row.sellingUnit.id === null));
+});
+
+test('different verified pound rates or distinct SKUs keep separate sellable options', () => {
+  const withSkus = previewFor(product, [packages[0], { ...packages[1], packageCode: 'MB-LARGE' }]);
+  assert.deepEqual(withSkus.variations.map(row => row.sku), ['MB', 'MB-LARGE']);
+  const output = { ...enterpriseRevision.output, packages: [{ packageId: 70, squareVariationCents: 1200 }, { packageId: 71, squareVariationCents: 1300 }] };
+  const withRates = previewFor({ ...product, enterpriseRevision: { ...enterpriseRevision, output } }, packages);
+  assert.deepEqual(withRates.variations.map(row => row.amount), [1200, 1300]);
+  assert.equal(squareCreationRequest(withRates, 'rates-key').object.item_data.skip_modifier_screen, false);
 });
 
 test('enterprise creation holds unapproved, disabled, missing or changed package pricing without falling back to legacy fields', () => {

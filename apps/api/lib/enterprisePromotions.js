@@ -11,6 +11,7 @@ import { getLocalLineAccessToken } from "../localLineAuth.js";
 import { getDb } from "../db.js";
 import { requireProductVendor } from "./productVendor.js";
 import { enterprisePackageCostCents } from './enterpriseLocalLineCost.js';
+import { sharedSquarePackageIds, squareLinkCoversPackage } from './squarePackageLinks.js';
 
 const parse = value => typeof value === "string" ? JSON.parse(value) : value;
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
@@ -40,12 +41,13 @@ export async function getEnterprisePromotion(promotionId) {
 
 async function frozenPromotion(promotion, connection = getPool()) {
   const ids = promotion.packageIds;
+  const square = promotion.channels.includes('square');
   const [packages] = await connection.query(`SELECT p.id AS packageId, p.product_id AS productId, p.name AS packageName,
     prod.exclude_from_snap AS excludeFromSnap,prod.exclude_from_guest AS excludeFromGuest, v.id AS vendorId, v.name AS vendorName,
     s.active_revision_id AS activeRevisionId, r.status AS pricingStatus, r.input_json AS pricingInput, r.output_json AS pricingOutput,
     ll.status AS localLinePricingStatus, sq.status AS squarePricingStatus,
     lm.local_line_package_id AS localLinePackageId, pm.local_line_product_id AS localLineProductId,
-    l.square_variation_id AS squareVariationId
+    l.square_variation_id AS squareVariationId,l.shared_package_ids AS sharedSquareIds
     FROM packages p JOIN products prod ON prod.id=p.product_id LEFT JOIN vendors v ON v.id=prod.vendor_id
     LEFT JOIN enterprise_pricing_product_state s ON s.product_id=p.product_id
     LEFT JOIN enterprise_pricing_revisions r ON r.id=s.active_revision_id
@@ -53,7 +55,7 @@ async function frozenPromotion(promotion, connection = getPool()) {
     LEFT JOIN enterprise_pricing_publications sq ON sq.revision_id=r.id AND sq.platform='square'
     LEFT JOIN local_line_package_meta lm ON lm.package_id=p.id
     LEFT JOIN local_line_product_meta pm ON pm.product_id=p.product_id
-    LEFT JOIN square_variation_links l ON l.package_id=p.id AND l.approved_at IS NOT NULL
+    LEFT JOIN square_variation_links l ON l.product_id=p.product_id AND ${squareLinkCoversPackage('l', 'p')} AND l.approved_at IS NOT NULL
     WHERE p.id IN (?)`, [ids]);
   if (packages.length !== ids.length) fail("One or more packages were not found or have duplicate Square links.", 409);
   const frozen = packages.map(pkg => {
@@ -66,6 +68,11 @@ async function frozenPromotion(promotion, connection = getPool()) {
     if (!regular) fail(`${pkg.packageName}: approved package price is missing.`, 409);
     if (promotion.channels.includes("localline") && (!pkg.localLineProductId || !pkg.localLinePackageId)) fail(`${pkg.packageName}: Local Line package mapping is missing.`, 409);
     if (promotion.channels.includes("square") && (!input.squareEnabled || !pkg.squareVariationId)) fail(`${pkg.packageName}: Square eligibility or approved variation mapping is missing.`, 409);
+    const shared = square ? sharedSquarePackageIds(pkg.sharedSquareIds) : [];
+    if (shared.length && (shared.some(id => !ids.includes(id)) || input.pricingUnit !== 'lb' ||
+      shared.some(id => output.packages.find(row => Number(row.packageId) === id)?.squareVariationCents !== regular.squareVariationCents))) {
+      fail(`${pkg.packageName}: a Square sale must cover every package sharing this per-pound option at the same regular rate.`, 409);
+    }
     const vendorCostCents = enterprisePackageCostCents(output, pkg.packageId);
     const vendorSaleCostCents = promotion.vendorSaleCosts?.[pkg.packageId];
     if (vendorSaleCostCents != null && (!pkg.vendorId || !pkg.vendorName?.trim() || vendorSaleCostCents >= vendorCostCents)) {
@@ -74,6 +81,7 @@ async function frozenPromotion(promotion, connection = getPool()) {
     return { packageId: Number(pkg.packageId), productId: Number(pkg.productId), packageName: pkg.packageName,
       activeRevisionId: Number(pkg.activeRevisionId), localLinePackageId: pkg.localLinePackageId,
       localLineProductId: pkg.localLineProductId, squareVariationId: pkg.squareVariationId,
+      ...(shared.length ? { sharedSquareIds: shared } : {}),
       localLineRegularCents: regular.localLineRegularCents, squareRegularCents: regular.squareVariationCents,
       vendorCostCents,
       ...(vendorSaleCostCents == null ? {} : { vendorSaleCostCents, vendorId: Number(pkg.vendorId), vendorName: pkg.vendorName }),
@@ -174,7 +182,8 @@ export async function approveEnterprisePromotion(promotionId, user) {
     if (!input.localProductId && JSON.stringify(original) !== JSON.stringify(refreshed)) fail("Regular prices or mappings changed. Save a new promotion proposal.", 409);
     if(input.localProductId) await connection.query('UPDATE enterprise_promotions SET output_json=? WHERE id=?',[JSON.stringify(refreshed),promotionId]);
     const squareObjects = !input.endSale && input.channels.includes("square")
-      ? buildSquarePromotionCatalogObjects(promotionId, input, refreshed.packages.map(pkg => pkg.squareVariationId)) : [];
+      ? buildSquarePromotionCatalogObjects(promotionId, input, refreshed.packages.map(pkg => pkg.squareVariationId),
+        new Set(refreshed.packages.filter(pkg => pkg.sharedSquareIds).map(pkg => pkg.squareVariationId))) : [];
     const squareRequest = squareObjects.length ? { idempotency_key: crypto.randomUUID(), batches: [{ objects: squareObjects }] } : null;
     await connection.query(`UPDATE enterprise_promotions SET status='approved', approver_id=?, approved_at=UTC_TIMESTAMP(),
       square_request_key=?, square_request_json=?, square_status=?, localline_status=?, updated_at=UTC_TIMESTAMP() WHERE id=?`,

@@ -13,8 +13,9 @@ import { requireProductVendor, localLineVendorId, confirmLocalLineVendor } from 
 import {
   loadApprovedSquarePricingRows, loadPackagesByProduct, buildSquarePriceAuditRow,
   buildVariationUpdateObject, batchRetrieveSquareObjects, pushReviewedSquareVariation, upsertReturnedSquareObjects, loadSquareMeasurementUnits,
-  squareLocationPriceIssue
+  squareLocationPriceIssue, squareCheckoutDetails, buildSquareCheckoutUpdate
 } from "./squareStoreSync.js";
+import { sharedSquarePackageIds, sharedSquarePriceIssue } from './squarePackageLinks.js';
 import { squareUnitSnapshot, unitChangeIssue, planSquareUnit } from './squarePricingUnits.js';
 import { applyEnterpriseLocalLinePrices } from './enterprisePricingPublication.js';
 import { enterpriseLocalLineCreation } from './enterpriseLocalLineCreation.js';
@@ -93,11 +94,12 @@ export function localLineProjection(remote, payload, desired = false) {
   }
   return result;
 }
-export const squareProjection = (object, units = new Map()) => object ? {
+export const squareProjection = (object, units = new Map(), checkoutDetails) => object ? {
   id: object.id, deleted: Boolean(object.is_deleted), itemId: object.item_variation_data?.item_id,
   pricingType: object.item_variation_data?.pricing_type,
   amount: number(object.item_variation_data?.price_money?.amount), currency: object.item_variation_data?.price_money?.currency,
-  sellingUnit: squareUnitSnapshot(object.item_variation_data?.measurement_unit_id, units)
+  sellingUnit: squareUnitSnapshot(object.item_variation_data?.measurement_unit_id, units),
+  ...(checkoutDetails !== undefined ? { checkoutDetails } : {})
 } : null;
 function squareInputs(row, packages, audit) {
   return {
@@ -112,7 +114,21 @@ function squareInputs(row, packages, audit) {
     priceBasis: audit.priceBasis, configuredCurrency: process.env.SQUARE_CURRENCY || "USD"
   };
 }
-const squareMapping = row => row ? pick(row, ["linkId", "squareItemId", "squareVariationId", "linkApprovedAt"]) : null;
+const squareMapping = row => {
+  if (!row) return null;
+  const sharedPackageIds = sharedSquarePackageIds(row.sharedPackageIds);
+  return { ...pick(row, ["linkId", "squareItemId", "squareVariationId", "linkApprovedAt"]),
+    ...(sharedPackageIds.length ? { sharedPackageIds } : {}) };
+};
+function weightCheckout(row, unit) {
+  if (unit !== 'lb') return {};
+  const open = squareCheckoutDetails(parseJson(row.squareItemRawJson));
+  return { current: open, desired: true, payload: { openCheckoutDetails: true },
+    issue: open === null ? 'Refresh Square catalog: the item for weight checkout is missing or archived.' : '',
+    message: open === false ? 'Open the Square checkout details screen for weight entry.' : '',
+    currentDisplay: { checkoutScreen: open === null ? 'Unknown' : open ? 'Open item details' : 'Skip item details' },
+    desiredDisplay: { checkoutScreen: 'Open item details' } };
+}
 export async function prepareSquareActions({ productIds = [], staged = {}, includeAllProducts = false, enterpriseRevision = null, publicationScope = null } = {}) {
   const squareSale = enterpriseRevision && publicationScope === SELECTED_PRICE_SCOPE
     ? await squarePriceSaleSnapshot(getPool(),enterpriseRevision.productId,enterpriseRevision.output.packages) : null;
@@ -122,15 +138,24 @@ export async function prepareSquareActions({ productIds = [], staged = {}, inclu
   const { packagesByProductId, metaByPackageId } = await loadPackagesByProduct([...new Set(rows.map(row => Number(row.productId)))]);
   const units = await loadSquareMeasurementUnits();
   return rows.map(row => {
+    const productPackages = packagesByProductId.get(Number(row.productId)) || [];
+    const mapping = squareMapping(row);
     const changes = staged[row.productId] || {};
     const next = { ...row, saleOnSale: changes.onSale ?? row.saleOnSale, saleSaleDiscount: changes.saleDiscount ?? row.saleSaleDiscount };
     const before = buildSquarePriceAuditRow(row, packagesByProductId, metaByPackageId, units);
     const audit = buildSquarePriceAuditRow(next, packagesByProductId, metaByPackageId, units);
     const remote = parseJson(row.squareRawJson);
+    const packageName = mapping.sharedPackageIds ? 'By the Pound' : audit.packageName;
     if (enterpriseRevision && Number(row.productId) === enterpriseRevision.productId) {
       const packagePrice = enterpriseRevision.output.packages.find(pkg => pkg.packageId === Number(row.packageId));
       const unitPlan = planSquareUnit(enterpriseRevision.input.pricingUnit, remote, units);
+      const checkout = weightCheckout(row, unitPlan.expectedUnit);
       const problems = [...unitPlan.issues];
+      if (checkout.issue) problems.push(checkout.issue);
+      const shared = mapping.sharedPackageIds || [];
+      const sharedIssue = sharedSquarePriceIssue(shared, productPackages, unitPlan.expectedUnit,
+        shared.map(id => enterpriseRevision.output.packages.find(pkg => Number(pkg.packageId) === id)?.squareVariationCents));
+      if (sharedIssue) problems.push(sharedIssue);
       if (!packagePrice || packagePrice.squareVariationCents === null) problems.push("Approved Square package price is missing.");
       if (!remote || remote.is_deleted || remote.id !== row.squareVariationId || remote.item_variation_data?.item_id !== row.squareItemId) problems.push("Approved Square variation mapping changed or is missing.");
       if (row.squarePricingType !== "FIXED_PRICING") problems.push("Square variation is not fixed-price.");
@@ -139,37 +164,42 @@ export async function prepareSquareActions({ productIds = [], staged = {}, inclu
       const amount = packagePrice?.squareVariationCents;
       let frozenDesired = null;
       if (!problems.length) {
-        try { frozenDesired = squareProjection(buildVariationUpdateObject(remote, amount, audit.currency, unitPlan.proposed.id), units); }
+        try { frozenDesired = squareProjection(buildVariationUpdateObject(remote, amount, audit.currency, unitPlan.proposed.id), units, checkout.desired); }
         catch (error) { problems.push(error.message); }
       }
-      const current = squareProjection(remote, units);
-      const baseline = { ...squareInputs(row, packagesByProductId.get(Number(row.productId)) || [], before), enterpriseRevisionId: enterpriseRevision.id,
+      const current = squareProjection(remote, units, checkout.current);
+      const baseline = { ...squareInputs(row, productPackages, before), enterpriseRevisionId: enterpriseRevision.id,
         ...(squareSale ? {squareSale} : {}) };
       return {
         direction: "outgoing", platform: "square", kind: "price", productId: Number(row.productId), productName: row.productName,
-        packageId: Number(row.packageId), packageName: audit.packageName, vendorName: row.vendorName,
+        packageId: Number(row.packageId), packageName, vendorName: row.vendorName,
         enterpriseRevisionId: enterpriseRevision.id,
         status: problems.length ? "blocked" : same(current, frozenDesired) ? "synced" : "changed",
-        message: problems.join(" "), staged: {}, localBefore: baseline, localAfter: baseline,
-        mapping: squareMapping(row), remoteBefore: current, desired: frozenDesired,
-        payload: { amount, currency: audit.currency, sellingUnit: unitPlan.proposed },
-        display: { current: { price: audit.remotePrice, currency: audit.currency, sellingUnit: unitPlan.current.unit },
-          proposed: { price: amount == null ? null : amount / 100, currency: audit.currency, sellingUnit: enterpriseRevision.input.pricingUnit }, basis: "enterprise-pricing" }
+        message: problems.join(" ") || checkout.message || '', staged: {}, localBefore: baseline, localAfter: baseline,
+        mapping, remoteBefore: current, desired: frozenDesired,
+        payload: { amount, currency: audit.currency, sellingUnit: unitPlan.proposed, ...checkout.payload },
+        display: { current: { price: audit.remotePrice, currency: audit.currency, sellingUnit: unitPlan.current.unit, ...checkout.currentDisplay },
+          proposed: { price: amount == null ? null : amount / 100, currency: audit.currency, sellingUnit: enterpriseRevision.input.pricingUnit, ...checkout.desiredDisplay }, basis: "enterprise-pricing" }
       };
     }
+    const checkout = weightCheckout(row, audit.expectedUnit);
+    if (checkout.issue) {
+      audit.status = "blocked";
+      audit.message = [audit.message, checkout.issue].filter(Boolean).join(' ');
+    } else if (audit.status === 'synced' && checkout.current === false) audit.status = 'changed';
     let desired = null;
     try {
-      desired = remote && audit.status !== "blocked" ? squareProjection(buildVariationUpdateObject(remote, audit.proposedAmount, audit.currency, audit.proposedUnit.id), units) : null;
+      desired = remote && audit.status !== "blocked" ? squareProjection(buildVariationUpdateObject(remote, audit.proposedAmount, audit.currency, audit.proposedUnit.id), units, checkout.desired) : null;
     } catch (error) { audit.status = "blocked"; audit.message = error.message; }
     return {
       direction: "outgoing", platform: "square", kind: "price", productId: Number(row.productId), productName: row.productName,
-      packageId: Number(row.packageId), packageName: audit.packageName, vendorName: row.vendorName,
-      status: audit.status, message: audit.message, staged: changes,
-      localBefore: squareInputs(row, packagesByProductId.get(Number(row.productId)) || [], before),
-      localAfter: squareInputs(next, packagesByProductId.get(Number(row.productId)) || [], audit),
-      mapping: squareMapping(row), remoteBefore: squareProjection(remote, units), desired,
-      payload: { amount: audit.proposedAmount, currency: audit.currency, sellingUnit: audit.proposedUnit },
-      display: { current: { price: audit.remotePrice, currency: audit.currency, sellingUnit: audit.currentUnit.id ? audit.currentUnit.unit : audit.expectedUnit === 'package' ? 'package' : 'each' }, proposed: { price: audit.proposedPrice, currency: audit.currency, sellingUnit: audit.expectedUnit || 'Review local unit' }, basis: audit.priceBasis }
+      packageId: Number(row.packageId), packageName, vendorName: row.vendorName,
+      status: audit.status, message: audit.message || checkout.message || '', staged: changes,
+      localBefore: squareInputs(row, productPackages, before),
+      localAfter: squareInputs(next, productPackages, audit),
+      mapping, remoteBefore: squareProjection(remote, units, checkout.current), desired,
+      payload: { amount: audit.proposedAmount, currency: audit.currency, sellingUnit: audit.proposedUnit, ...checkout.payload },
+      display: { current: { price: audit.remotePrice, currency: audit.currency, sellingUnit: audit.currentUnit.id ? audit.currentUnit.unit : audit.expectedUnit === 'package' ? 'package' : 'each', ...checkout.currentDisplay }, proposed: { price: audit.proposedPrice, currency: audit.currency, sellingUnit: audit.expectedUnit || 'Review local unit', ...checkout.desiredDisplay }, basis: audit.priceBasis }
     };
   });
 }
@@ -257,8 +287,14 @@ export async function inspectAction(action, saveCheckpoint = async () => {}) {
     if (!same(squareUnitSnapshot(action.payload.sellingUnit.id, units), action.payload.sellingUnit)) {
       throw Object.assign(new Error('Square measurement-unit definition changed. Audit and approve again.'), { hold: true });
     }
-    const objects = await batchRetrieveSquareObjects([action.mapping.squareVariationId]);
+    const openCheckoutDetails = action.payload.openCheckoutDetails === true;
+    const objects = await batchRetrieveSquareObjects([action.mapping.squareVariationId, ...(openCheckoutDetails ? [action.mapping.squareItemId] : [])]);
     const remote = objects.find(obj => obj.id === action.mapping.squareVariationId) || null;
+    const item = openCheckoutDetails ? objects.find(obj => obj.id === action.mapping.squareItemId) : undefined;
+    const checkoutDetails = openCheckoutDetails ? squareCheckoutDetails(item) : undefined;
+    if (openCheckoutDetails && (checkoutDetails === null || !item.item_data.variations?.some(row => row.id === remote?.id))) {
+      throw Object.assign(new Error('Square item or its linked variation changed. Audit and approve weight checkout again.'), { hold: true });
+    }
     const locationPriceIssue = squareLocationPriceIssue(remote);
     if (locationPriceIssue) throw Object.assign(new Error(locationPriceIssue), { hold: true });
     if ((remote?.item_variation_data?.measurement_unit_id || null) !== action.payload.sellingUnit.id && unitChangeIssue(remote)) {
@@ -267,12 +303,19 @@ export async function inspectAction(action, saveCheckpoint = async () => {}) {
     let local = null;
     if (row) {
       const { packagesByProductId, metaByPackageId } = await loadPackagesByProduct([action.productId]);
+      const packages = packagesByProductId.get(action.productId) || [];
       const audit = buildSquarePriceAuditRow(row, packagesByProductId, metaByPackageId, units);
-      local = squareInputs(row, packagesByProductId.get(action.productId) || [], audit);
+      const sharedIssue = sharedSquarePriceIssue(sharedSquarePackageIds(row.sharedPackageIds), packages, action.payload.sellingUnit.unit);
+      if (sharedIssue) throw Object.assign(new Error(sharedIssue), { hold: true });
+      local = squareInputs(row, packages, audit);
       if (action.enterpriseRevisionId) local.enterpriseRevisionId = await enterpriseRevisionMarker(action.productId, action.enterpriseRevisionId);
       if (action.localBefore?.squareSale) local.squareSale = await squarePriceSaleSnapshot(getPool(),action.productId,packagesByProductId.get(action.productId) || []);
     }
-    return { local, mapping: squareMapping(row), remote: squareProjection(remote, units), desired: action.desired, object: remote };
+    const projection = squareProjection(remote, units, checkoutDetails);
+    if (checkpoint.request?.type === 'ITEM' && same(projection, action.desired)) {
+      await upsertReturnedSquareObjects(getPool(), [item], new Date());
+    }
+    return { local, mapping: squareMapping(row), remote: projection, desired: action.desired, object: remote, item };
   }
   if (action.kind === "create" && checkpoint.remoteId && !checkpoint.createdMapping) {
     await finishCreatedLink(action, checkpoint, await getLocalLineAccessToken(), saveCheckpoint);
@@ -362,7 +405,9 @@ export async function executeAction(action, current, saveCheckpoint) {
     const checkpoint = action.checkpoint || {};
     // Preserve the exact request body and key across uncertain responses.
     if (!checkpoint.request) {
-      checkpoint.request = buildVariationUpdateObject(current.object, action.payload.amount, action.payload.currency, action.payload.sellingUnit?.id);
+      const variation = buildVariationUpdateObject(current.object, action.payload.amount, action.payload.currency, action.payload.sellingUnit?.id);
+      checkpoint.request = action.payload.openCheckoutDetails && current.remote.checkoutDetails === false
+        ? buildSquareCheckoutUpdate(current.item, variation) : variation;
       checkpoint.idempotencyKey = crypto.randomUUID();
       await saveCheckpoint(checkpoint);
     }

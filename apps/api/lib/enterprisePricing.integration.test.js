@@ -669,4 +669,26 @@ test("saved prices activate locally before independently approved channel public
     await assert.rejects(sync.createProductSyncAudit({...opts,enterpriseRevisionId:disabled.revisionId},user),/not enabled/);
   });
 
+  await t.test('Square promotions cover every package sharing one pound-priced variation', async () => {
+    await pool.query("INSERT INTO products (id,name,vendor_id,category_id,is_deleted) VALUES (980,'Shared pound item',1,1,0)");
+    await pool.query("INSERT INTO packages (id,product_id,name,price) VALUES (9800,980,'Small',12),(9801,980,'Large',24)");
+    await pool.query(`INSERT INTO square_variation_links (product_id,package_id,square_item_id,square_variation_id,shared_package_ids,approved_at)
+      VALUES (980,9800,'I980','V980','[9800,9801]',UTC_TIMESTAMP())`);
+    const input = { squareEnabled: true, pricingUnit: 'lb' };
+    const output = { pricingUnit: 'lb', buyFromTenThousandths: 50000,
+      packages: [9800,9801].map(packageId => ({ packageId, averageWeightMilliPounds: 1000, squareVariationCents: 1200, localLineRegularCents: 1080 })) };
+    const [revision] = await pool.query(`INSERT INTO enterprise_pricing_revisions
+      (product_id,settings_version_id,status,input_json,output_json,editor_id,approver_id,created_at)
+      VALUES (980,1,'active',?,?,1,2,UTC_TIMESTAMP())`, [JSON.stringify(input), JSON.stringify(output)]);
+    await pool.query(`INSERT INTO enterprise_pricing_product_state (product_id,latest_revision_id,active_revision_id,updated_at)
+      VALUES (980,?,?,UTC_TIMESTAMP())`, [revision.insertId, revision.insertId]);
+    const offer = { ...saleInput, startAt: new Date(Date.now() + 3600000).toISOString(), endAt: null, channels: ['square'] };
+    await assert.rejects(promotions.previewEnterprisePromotion({ ...offer, packageIds: [9801] }), /must cover every package/);
+    const draft = await promotions.saveEnterprisePromotionDraft({ ...offer, packageIds: [9800,9801] }, { userId: 1 });
+    assert.ok(draft.output.packages.every(pkg => pkg.squareVariationId === 'V980'));
+    await promotions.approveEnterprisePromotion(draft.id, user);
+    const [[stored]] = await pool.query('SELECT square_request_json FROM enterprise_promotions WHERE id=?', [draft.id]);
+    const productSet = JSON.parse(stored.square_request_json).batches[0].objects.find(row => row.type === 'PRODUCT_SET');
+    assert.deepEqual(productSet.product_set_data.product_ids_any, ['V980']);
+  });
 });

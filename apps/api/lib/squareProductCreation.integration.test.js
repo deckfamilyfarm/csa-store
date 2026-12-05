@@ -159,6 +159,7 @@ test("Square creation previews, explicit approval, durable recovery, and guarded
     await pool.query("UPDATE product_pricing_profiles SET unit_of_measure='lbs' WHERE product_id=12");
     const draft = await preview(12, 7);
     assert.equal(draft.variations[0].sellingUnit.id, 'LB');
+    assert.deepEqual(draft.variations[0].sharedPackageIds, [120,121]);
     loseResponse = true;
     await assert.rejects(apply(draft.id, 7), /Connection lost/);
     await pool.query("UPDATE product_pricing_profiles SET unit_of_measure='each' WHERE product_id=12");
@@ -167,6 +168,18 @@ test("Square creation previews, explicit approval, durable recovery, and guarded
     const attempts = writes().filter(row => row.body.idempotency_key === draft.id);
     assert.equal(attempts.length, 2); assert.deepEqual(attempts[0].body, attempts[1].body);
     assert.equal(attempts[0].body.object.item_data.variations[0].item_variation_data.measurement_unit_id, 'LB');
+    assert.equal(attempts[0].body.object.item_data.variations.length, 1);
+    assert.equal(attempts[0].body.object.item_data.skip_modifier_screen, false);
+    const stored = await links(12);
+    assert.equal(stored.length, 1);
+    assert.deepEqual(JSON.parse(stored[0].shared_package_ids), [120,121]);
+    const { buildSquareMatchReview, approveSquareVariationLink, unlinkSquareVariation } = await import('./squareStoreSync.js');
+    const matches = await buildSquareMatchReview({ productIds: [12], includeAllProducts: true });
+    assert.equal(matches.summary.linked, 2);
+    assert.ok(matches.rows.every(row => row.linked.squareVariationId === stored[0].square_variation_id));
+    await assert.rejects(unlinkSquareVariation({ packageId: 121 }), /Unlink shared option/);
+    await assert.rejects(approveSquareVariationLink({ productId: 12, packageId: 121,
+      squareItemId: 'square-product-2', squareVariationId: 'square-package-20' }), /Unlink the shared/);
     await product(13);
     await pool.query("UPDATE product_pricing_profiles SET unit_of_measure='lbs' WHERE product_id=13");
     const stale = await preview(13, 7);
@@ -223,7 +236,7 @@ test("Square creation previews, explicit approval, durable recovery, and guarded
     const done = await route('/square/products/:id/create', { params: { id: resumed.result.id } });
     assert.equal(done.status, 200);
     assert.equal(done.result.status, 'completed');
-    assert.equal((await links(14)).length, 2);
+    assert.equal((await links(14)).length, 1);
     const attempts = writes().filter(row => row.body.idempotency_key === resumed.result.id);
     assert.equal(attempts.length, 2);
     assert.deepEqual(attempts[0].body, attempts[1].body);

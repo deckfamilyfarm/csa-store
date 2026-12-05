@@ -77,6 +77,9 @@ export async function publishSquareMatch(initial, { get, post, checkpoint, onRel
     if (action.display?.current?.sellingUnit !== action.display?.proposed?.sellingUnit) {
       throw stop('The match is saved, but the selling unit differs. Open Product Sync to review and approve the unit change before updating Square.', true);
     }
+    if (action.display?.current?.checkoutScreen !== action.display?.proposed?.checkoutScreen) {
+      throw stop('The match is saved. Open Product Sync to review and approve the Square weight checkout change.', true);
+    }
     if (action.display?.proposed?.currency !== state.currency || action.display?.current?.currency !== state.currency || proposed !== state.expectedProposedAmount) {
       throw stop("The local store retail price changed since it was displayed. The match is saved; refresh and review the new price before updating Square.", true);
     }

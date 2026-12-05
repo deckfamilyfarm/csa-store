@@ -11,7 +11,7 @@ export const catalogFields = {
   product_media: ['id','product_id','source','source_media_id','source_url','remote_url','storage_key','public_url','thumbnail_url','sort_order','is_primary','alt_text','content_hash','width','height','mime_type'],
   local_line_product_meta: ['product_id','local_line_product_id'],
   local_line_package_meta: ['package_id','product_id','local_line_package_id'],
-  square_variation_links: ['id','product_id','package_id','square_item_id','square_variation_id','match_score','match_notes','approved_by_user_id','approved_at'],
+  square_variation_links: ['id','product_id','package_id','square_item_id','square_variation_id','shared_package_ids','match_score','match_notes','approved_by_user_id','approved_at'],
 };
 export const enterpriseTables = ['enterprise_pricing_enterprises','enterprise_pricing_settings_versions',
   'enterprise_pricing_revisions','enterprise_pricing_product_state','enterprise_pricing_buy_price_drafts',

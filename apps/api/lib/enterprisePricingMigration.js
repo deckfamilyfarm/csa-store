@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { calculateEnterprisePricing, averagePackageWeight, DEFAULT_PRICING_SETTINGS, roundRatio, scaledInteger } from "./enterprisePricingEngine.js";
 import { deriveLegacyPricingEvidence } from "./legacyPricingEvidence.js";
 import { computeProductPricingSnapshot, computePackageBasePrice, computeCustomerPrice, isSourcePricingVendor } from "./productPricing.js";
+import { sharedSquarePackageIds } from './squarePackageLinks.js';
 
 export const MIGRATION_VERSION = "enterprise-pricing-v1";
 const camel = row => row && Object.fromEntries(Object.entries(row).map(([key, value]) =>
@@ -50,10 +51,11 @@ export async function readMigrationCatalog(connection) {
       localLinePrices: (ll.get(Number(product.id)) || []).map(row => ({ ...camel(row),
         listName: row.price_list_name, finalPrice: row.final_price_cache,
         crossedOutPrice: row.strikethrough_display_value })),
-      squarePrices: (links.get(Number(product.id)) || []).filter(row => row.approved_at).map(row => {
+      squarePrices: (links.get(Number(product.id)) || []).filter(row => row.approved_at).flatMap(({ shared_package_ids, ...row }) => {
         const variation = variations.get(row.square_variation_id);
-        return { ...camel(row), priceCents: variation?.price_amount ?? null,
-          variation: camel(variation) || null, cachedAt: variation?.last_synced_at || null };
+        const shared = sharedSquarePackageIds(shared_package_ids);
+        return (shared.length ? shared : [row.package_id]).map(packageId => ({ ...camel(row), packageId,
+          priceCents: variation?.price_amount ?? null, variation: camel(variation) || null, cachedAt: variation?.last_synced_at || null }));
       }) };
   });
 }
