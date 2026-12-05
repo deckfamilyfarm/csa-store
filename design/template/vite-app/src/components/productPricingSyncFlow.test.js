@@ -15,7 +15,7 @@ function harness({ actions = [action], receipt = null, releaseError = false } = 
     },
     post: async (path, body) => {
       posts.push({ path, body });
-      if (path === 'product-sync/releases' && releaseError) throw new Error('Network lost');
+      if (path === 'product-sync/releases' && releaseError) throw releaseError === true ? new Error('Network lost') : releaseError;
       return path === 'product-sync/releases' ? { id: 42, status: 'queued' } : { id: 4 };
     } } };
 }
@@ -64,6 +64,23 @@ test('uncertain submission retains the audit; resume finds receipt without repla
   await syncProductLocalLine({ ...next.args, resume: h.saved.at(-1) });
   assert.equal(next.posts.length, 0);
 });
+test('a verified rejection points to the blocking release and clears the rejected job', async () => {
+  const syncConflict = { releaseId: 1067, status: 'queued' };
+  const failure = Object.assign(new Error('Release #1067 is queued.'), { status: 409, syncConflict });
+  const h = harness({ releaseError: failure });
+  await assert.rejects(syncProductLocalLine(h.args), error => error === failure);
+  assert.equal(h.saved.at(-1), null);
+  const blocked = harness();
+  await assert.rejects(syncProductLocalLine({ ...blocked.args, data: { ...data, blockingSync: syncConflict } }),
+    error => error.syncConflict === syncConflict);
+  assert.equal(blocked.posts.length, 0);
+});
+test('a rejection with a failed receipt lookup still retains the audit', async () => {
+  const failure = Object.assign(new Error('Another release is queued.'), { status: 409 });
+  const h = harness({ releaseError: failure, receipt: n => { if (n === 1) return null; throw new Error('Offline'); } });
+  await assert.rejects(syncProductLocalLine(h.args), /Resume sync/);
+  assert.equal(h.saved.at(-1).auditId, 4);
+});
 test('receipt lookup failure never starts new publication', async () => {
   const h = harness();
   const get = h.args.get;
@@ -104,6 +121,37 @@ test('Square-only and Both sync include exactly the selected destinations', asyn
     assert.equal(h.posts[0].body.includeSquareImages,true);
     assert.equal(h.posts[1].body.actionIds.length,platforms.length);
   }
+});
+test('Sync Both ends a saved sale before auditing prices in the same channels', async () => {
+  const platforms = ['localline', 'square'];
+  const h = harness({ actions: platforms.map((platform, i) => ({ ...action, platform, id: 7 + i })) });
+  const current = { ...data, input: { squareEnabled: true }, squareSaleEnd: { id: 20, status: 'pending', platforms }, syncBlocker: 'Finish the sale first.' };
+  const puts = [];
+  await syncProductChannels({ ...h.args, data: current, platforms,
+    get: path => path.endsWith('/sync') ? { ...data, input: current.input } : h.args.get(path),
+    post: async (path, body) => {
+      puts.push(path);
+      if (path === 'enterprise-promotions/20/approve') return { status: 'approved' };
+      if (path === 'enterprise-promotions/20/publish') return { status: 'cancelled', squareStatus: 'cancelled' };
+      return h.args.post(path, body);
+    } });
+  assert.deepEqual(puts, ['enterprise-promotions/20/approve', 'enterprise-promotions/20/publish', 'product-sync/audits', 'product-sync/releases']);
+});
+
+test('Square price sync holds a sale end that also requires Local Line', async () => {
+  const h = harness();
+  await assert.rejects(syncProductChannels({ ...h.args, platforms: ['square'], data: { ...data, input: { squareEnabled: true },
+    squareSaleEnd: { id: 20, status: 'pending', platforms: ['localline', 'square'] } } }), /Select Sync Both/);
+  assert.equal(h.posts.length, 0);
+});
+
+test('an unconfirmed Square sale end stops before the price audit', async () => {
+  const h = harness();
+  const platforms = ['localline', 'square'];
+  const dataWithEnd = { ...data, input: { squareEnabled: true }, squareSaleEnd: { id: 20, status: 'approved', platforms } };
+  await assert.rejects(syncProductChannels({ ...h.args, data: dataWithEnd, platforms,
+    post: async path => { assert.equal(path, 'enterprise-promotions/20/publish'); return { status: 'partial' }; } }), /still pending/);
+  assert.equal(h.posts.length, 0);
 });
 test('Square photo work uses the same release and appears in publication status', async () => {
   const actions = [{ ...action, platform: 'square', kind: 'price' }, { ...action, id: 8, platform: 'square', kind: 'image' }];

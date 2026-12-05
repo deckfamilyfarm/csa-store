@@ -24,13 +24,22 @@ export function normalizePromotion(input) {
   const channels = [...new Set(input.channels || [])];
   if (!channels.length || channels.some(value => !["localline", "square"].includes(value))) fail("Select Local Line, Square, or both.");
   const packageIds = positiveIds(input.packageIds, "one or more packages");
+  const vendorSaleCosts = input.vendorSaleCosts;
+  if (vendorSaleCosts != null && (typeof vendorSaleCosts !== 'object' || Array.isArray(vendorSaleCosts))) fail('Enter sale Cost by package.');
+  const costEntries = Object.entries(vendorSaleCosts || {});
+  if (costEntries.length) {
+    if (!channels.includes('localline')) fail('Include Local Line to set a sale Cost.');
+    if (costEntries.some(([packageId, cents]) => !packageIds.includes(Number(packageId)) || String(Number(packageId)) !== packageId ||
+      !Number.isSafeInteger(cents) || cents <= 0)) fail('Enter a positive sale Cost for each selected package you want to discount.');
+  }
   const squareLocationIds = channels.includes("square") ? [...new Set((input.squareLocationIds || []).map(String).filter(Boolean))] : [];
   if (channels.includes("square") && !squareLocationIds.length) fail("Select the Square locations for this promotion.");
   const timezone = String(input.timezone || "America/Los_Angeles");
   try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); }
   catch { fail("Promotion timezone is invalid."); }
   return { name: String(input.name || "").trim().slice(0, 255), description: String(input.description || "").trim().slice(0, 2000),
-    discountBp, startAt: start.toISOString(), endAt: end?.toISOString() ?? null, timezone, packageIds, channels, squareLocationIds };
+    discountBp, startAt: start.toISOString(), endAt: end?.toISOString() ?? null, timezone, packageIds, channels, squareLocationIds,
+    ...(costEntries.length ? { vendorSaleCosts: Object.fromEntries(costEntries) } : {}) };
 }
 
 export function promotionPrices(regularPackages, discountBp) {
@@ -85,6 +94,10 @@ export function localLineSalePatch(remote, selectedPackages, priceListIds, saleA
     }
     const selected = wanted.get(Number(pkg.id));
     if (!Number.isSafeInteger(selected.vendorCostCents) || selected.vendorCostCents <= 0) fail('The approved vendor Cost is missing. Review this sale again before publishing.');
+    const vendorCostCents = saleActive ? selected.vendorSaleCostCents ?? selected.vendorCostCents : selected.vendorCostCents;
+    if (!Number.isSafeInteger(vendorCostCents) || vendorCostCents <= 0 || vendorCostCents > selected.vendorCostCents) {
+      fail('The approved sale Cost is invalid. Review this sale again before publishing.');
+    }
     const entries = enrolledLocalLineLists(pkg, lists).map(listId => {
       const row = (pkg.price_list_entries || []).find(entry => Number(entry.price_list_id ?? entry.price_list) === listId);
       const entryId = Number(row?.product_price_list_entry ?? row?.id);
@@ -95,7 +108,7 @@ export function localLineSalePatch(remote, selectedPackages, priceListIds, saleA
         on_sale_toggle: Boolean(saleActive), strikethrough_display_value: saleActive ? selected.regularCents / 100 : null,
         max_units_per_order: row?.max_units_per_order ?? null };
     });
-    return { id: Number(pkg.id), name: pkg.name, unit_price: selected.vendorCostCents / 100,
+    return { id: Number(pkg.id), name: pkg.name, unit_price: vendorCostCents / 100,
       price_list_entries: entries };
   });
   if (remote.packages.filter(pkg => wanted.has(Number(pkg.id))).length !== wanted.size) fail("A Local Line package mapping changed. Review the sale again.");
@@ -144,6 +157,6 @@ export function buildSquarePromotionCatalogObjects(promotionId, promotion, varia
     { type: "PRICING_RULE", id: ruleId, ...common, pricing_rule_data: { name: `CSA ${id}: ${promotion.name || "Sale"}`,
       valid_from_date: start.date, valid_from_local_time: start.time,
       ...(end ? { valid_until_date: end.date, valid_until_local_time: end.time } : {}),
-      discount_id: discountId, match_products_id: setId, application_mode: "AUTOMATIC" } }
+      discount_id: discountId, match_products_id: setId, application_mode: "AUTOMATIC", discount_target_scope: 'LINE_ITEM' } }
   ];
 }

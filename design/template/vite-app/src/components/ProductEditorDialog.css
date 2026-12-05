@@ -25,6 +25,9 @@
 .product-editor-images { display: flex; flex-wrap: wrap; gap: 10px; }
 .product-editor-images img { width: 100px; height: 100px; object-fit: cover; border-radius: 6px; }
 .product-editor-inventory { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.product-editor-dialog.product-editor-compact { width: min(480px, calc(100vw - 24px)); height: auto; max-height: calc(100dvh - 24px); border: 1px solid #ddd; border-radius: 14px; }
+.product-editor-compact .product-editor-body { display: block; overflow: auto; }
+.product-editor-compact .product-editor-content { padding: 16px 24px; }
 @media (max-width: 700px) {
   .product-editor-dialog { width: 100vw; height: 100dvh; border-radius: 0; border: 0; }
   .product-editor-header { padding: 12px; align-items: flex-start; flex-wrap: wrap; gap: 8px; }

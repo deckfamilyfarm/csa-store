@@ -5,7 +5,7 @@ import { isLocalLineEnabled } from "../localLine.js";
 import { isSquareEnabled, syncSquareCatalogCache, buildSquareMatchReview } from "./squareStoreSync.js";
 import { prepareLocalLineAction, prepareSquareActions, inspectAction, executeAction } from "./productSyncAdapters.js";
 import { prepareIncomingActions, applyIncomingAction } from "./productSyncIncoming.js";
-import { ensureProductSyncSchema, parseJson, utcNow, isoUtc, withSyncLock } from "./productSyncSchema.js";
+import { ensureProductSyncSchema, findProductSyncConflict, parseJson, utcNow, isoUtc, withSyncLock } from "./productSyncSchema.js";
 import { listScheduledPricelistBatches } from "./scheduledPricelistReleases.js";
 import { normalizeIds, normalizeStaged, hasGrant, fail, authorizeRelease, releaseTime, same, executeProductActions, releaseStatus } from "./productSyncCore.js";
 import { auditVendorGroup, auditProductScope, auditProducts } from "./productSyncScope.js";
@@ -65,8 +65,12 @@ export async function createProductSyncAudit(options, user) {
   if (!platforms.length || platforms.some(platform => !PLATFORM_LABEL[platform])) fail("Select Local Line, Square, or both.");
   const squareImagesOnly = options.squareImagesOnly === true;
   const includeSquareImages = options.includeSquareImages === true;
+  const allowLocalLineCreation = options.allowLocalLineCreation === true;
   if (options.squareImagesOnly != null && typeof options.squareImagesOnly !== 'boolean') fail('Invalid Square image check.');
   if (options.includeSquareImages != null && typeof options.includeSquareImages !== 'boolean') fail('Invalid Square image inclusion.');
+  if (allowLocalLineCreation && (!(localLinePricesOnly || selectedPrices) || options.productEditorSync !== true || !platforms.includes("localline"))) {
+    fail("Confirm Local Line creation for an approved product in the pricing editor.");
+  }
   if (includeSquareImages && (!platforms.includes('square') || options.incoming || squareImagesOnly)) fail('Include photos with an outgoing Square check, or select images only.');
   if (squareImagesOnly && (platforms.length !== 1 || platforms[0] !== 'square' || options.incoming || options.enterpriseRevisionId || options.publicationScope || options.staged?.length)) fail('Check Square images separately, without pricing, staged edits, or incoming repairs.');
   for (const platform of platforms) {
@@ -87,7 +91,7 @@ export async function createProductSyncAudit(options, user) {
     if (!same(platforms.slice().sort(), expectedPlatforms.slice().sort())) fail("Check every required destination for the approved product.");
   }
   if (Object.keys(staged).some(id => productIds.length && !productIds.includes(Number(id)))) fail("Staged products must be in the audit scope.");
-  const normalized = { platforms, staged, productIds, enterpriseRevisionId, ...(squareImagesOnly ? { squareImagesOnly: true } : {}), ...(includeSquareImages ? { includeSquareImages: true } : {}), ...((localLinePricesOnly || selectedPrices) ? { publicationScope: options.publicationScope, productEditorSync: options.productEditorSync === true } : {}), productScope: auditProductScope(options, productIds), incoming: Boolean(options.incoming), vendorGroup: auditVendorGroup(options) };
+  const normalized = { platforms, staged, productIds, enterpriseRevisionId, ...(squareImagesOnly ? { squareImagesOnly: true } : {}), ...(includeSquareImages ? { includeSquareImages: true } : {}), ...(allowLocalLineCreation ? { allowLocalLineCreation } : {}), ...((localLinePricesOnly || selectedPrices) ? { publicationScope: options.publicationScope, productEditorSync: options.productEditorSync === true } : {}), productScope: auditProductScope(options, productIds), incoming: Boolean(options.incoming), vendorGroup: auditVendorGroup(options) };
   const [result] = await getPool().query(`INSERT INTO product_sync_audits (status, options_json, created_by, created_at) VALUES ('running', ?, ?, UTC_TIMESTAMP())`, [JSON.stringify(normalized), user.userId || user.adminId || null]);
   const id = Number(result.insertId);
   // Work survives navigation. All progress and results are stored centrally.
@@ -138,7 +142,10 @@ async function runProductSyncAudit(id, options, userId) {
         await Promise.all(Array.from({ length: Math.min(4, products.length) }, async () => {
           while (nextIndex < products.length) {
             const product = products[nextIndex++];
-              try { await save(await prepareLocalLineAction(product, options.staged[product.id] || {}, { enterpriseRevision, localLinePricesOnly: Boolean(options.publicationScope), onRefresh: () => getPool().query("UPDATE product_sync_audits SET localline_refreshed_at=UTC_TIMESTAMP(), progress_at=UTC_TIMESTAMP() WHERE id=?", [id]) })); }
+            try { await save(await prepareLocalLineAction(product, options.staged[product.id] || {}, {
+              enterpriseRevision, localLinePricesOnly: Boolean(options.publicationScope), allowLocalLineCreation: options.allowLocalLineCreation,
+              onRefresh: () => getPool().query("UPDATE product_sync_audits SET localline_refreshed_at=UTC_TIMESTAMP(), progress_at=UTC_TIMESTAMP() WHERE id=?", [id])
+            })); }
             catch (error) { await save({ direction: "outgoing", platform, kind: "error", productId: Number(product.id), productName: product.name, vendorName: product.vendorName, status: "blocked", message: error.message }); }
           }
         }));
@@ -253,12 +260,11 @@ export async function createProductSyncRelease(body, user) {
       }
       // Serialize against other approvals and legacy releases; no product can have conflicting staged plans.
       await connection.query("SELECT id FROM products WHERE id IN (?) FOR UPDATE", [productIds]);
-      const [conflicts] = await connection.query(`SELECT DISTINCT a.product_name FROM product_sync_release_actions ra
-        JOIN product_sync_actions a ON a.id=ra.action_id JOIN product_sync_releases r ON r.id=ra.release_id
-        WHERE a.product_id IN (?) AND r.status <> 'cancelled' AND ra.status IN ('pending','working','failed','held')`, [productIds]);
-      const [legacy] = await connection.query(`SELECT i.product_name FROM pricelist_change_items i JOIN pricelist_change_batches b ON b.id=i.batch_id
-        WHERE i.product_id IN (?) AND b.status IN ('scheduled','running') AND i.status IN ('pending','local_applied')`, [productIds]);
-      if (conflicts.length || legacy.length) fail(`${conflicts[0]?.product_name || legacy[0]?.product_name} already has unfinished release actions. Resolve or review that release first.`, 409);
+      const syncConflict = await findProductSyncConflict(connection, productIds);
+      if (syncConflict) {
+        const label = syncConflict.releaseId ? `release #${syncConflict.releaseId}` : `legacy batch #${syncConflict.batchId}`;
+        throw Object.assign(new Error(`${syncConflict.productName} already has unfinished release actions in ${label}. Review it in Store → Product Sync.`), { status: 409, syncConflict });
+      }
       // A laptop-owned price/image batch must not be resumed by an older deployed
       // scheduler that lacks this protocol. The CLI resumes its receipt
       // explicitly with allowFuture; this is not a customer-scheduled release.
@@ -297,6 +303,7 @@ export async function getProductSyncReleaseProgress(id) {
   await ensureProductSyncSchema();
   const [rows] = await getPool().query(`SELECT id, audit_id AS auditId, name, status, is_scheduled AS isScheduled,
     DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS createdUtc,
+    DATE_FORMAT(scheduled_at, '%Y-%m-%d %H:%i:%s') AS scheduledUtc,
     DATE_FORMAT(started_at, '%Y-%m-%d %H:%i:%s') AS startedUtc,
     DATE_FORMAT(finished_at, '%Y-%m-%d %H:%i:%s') AS finishedUtc
     FROM product_sync_releases WHERE id=?`, [id]);
@@ -308,7 +315,7 @@ export async function getProductSyncReleaseProgress(id) {
     FROM product_sync_release_actions ra JOIN product_sync_actions a ON a.id=ra.action_id
     WHERE ra.release_id=? ORDER BY a.product_id, a.platform, a.id`, [id]);
   const row = rows[0];
-  return { id: Number(row.id), auditId: Number(row.auditId), name: row.name, status: row.status, isScheduled: Boolean(row.isScheduled),
+  return { id: Number(row.id), auditId: Number(row.auditId), name: row.name, status: row.status, isScheduled: Boolean(row.isScheduled), scheduledAt: isoUtc(row.scheduledUtc),
     createdAt: isoUtc(row.createdUtc), startedAt: isoUtc(row.startedUtc), finishedAt: isoUtc(row.finishedUtc),
     actions: actions.map(({ updatedUtc, ...action }) => ({ ...action, updatedAt: isoUtc(updatedUtc) })) };
 }
@@ -489,7 +496,10 @@ export async function reviewProductSyncRelease(id, user) {
   const unfinished = release.actions.filter(action => ["held", "failed"].includes(action.status));
   if (!unfinished.length) fail("No unfinished actions need review.");
   const [products] = await getPool().query("SELECT * FROM product_sync_release_products WHERE release_id=?", [id]);
-  return createProductSyncAudit({ squareImagesOnly: sourceAudit.options.squareImagesOnly, includeSquareImages: sourceAudit.options.includeSquareImages && unfinished.some(action => action.platform === 'square'), enterpriseRevisionId: sourceAudit.options.enterpriseRevisionId, publicationScope: sourceAudit.options.publicationScope, vendorGroup: sourceAudit.options.vendorGroup, incoming: false, platforms: [...new Set(unfinished.map(action => action.platform))], productIds: [...new Set(unfinished.map(action => action.productId))], includeAllProducts: true,
+  const allowLocalLineCreation = sourceAudit.options.allowLocalLineCreation && unfinished.some(action => action.platform === 'localline');
+  return createProductSyncAudit({ squareImagesOnly: sourceAudit.options.squareImagesOnly, includeSquareImages: sourceAudit.options.includeSquareImages && unfinished.some(action => action.platform === 'square'), enterpriseRevisionId: sourceAudit.options.enterpriseRevisionId, publicationScope: sourceAudit.options.publicationScope,
+    ...(allowLocalLineCreation ? { allowLocalLineCreation, productEditorSync: true } : {}),
+    vendorGroup: sourceAudit.options.vendorGroup, incoming: false, platforms: [...new Set(unfinished.map(action => action.platform))], productIds: [...new Set(unfinished.map(action => action.productId))], includeAllProducts: true,
     staged: products.filter(product => unfinished.some(action => action.productId === Number(product.product_id)) && !product.local_applied_at && Object.keys(parseJson(product.staged_json, {})).length).map(product => ({ productId: product.product_id, changes: parseJson(product.staged_json) })) }, user);
 }
 export async function applyProductSyncIncoming(body, user) {

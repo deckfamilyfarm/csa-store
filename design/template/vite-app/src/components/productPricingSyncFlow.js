@@ -10,6 +10,9 @@ export function publicationMessage(release) {
   const platforms = releasePlatforms(release);
   const label = channelNames(platforms.length ? platforms : ['localline']);
   const changes = (release.actions || []).some(a => a.kind === 'image') ? 'prices and Square photos' : 'prices';
+  if (release.status === 'completed' && release.actions?.some(a => a.platform === 'localline' && a.kind === 'create')) {
+    return label === 'Local Line' ? 'Created in Local Line. Review the listing’s category and tags there.' : 'Created in Local Line and verified the selected Square updates.';
+  }
   if (release.status === 'completed') return label === 'Local Line' ? 'Synced — Local Line prices and sale verified.' : `Synced — ${label} ${changes} verified.`;
   if (release.status === 'queued') return 'Waiting for the server to start your update…';
   const labels = {
@@ -27,8 +30,9 @@ export function publicationMessage(release) {
 // Called only by an explicit Sync click. A retained audit/receipt recovers an
 // uncertain submission before any new work is created. Progress GETs never write.
 export async function syncProductChannels({ productId, data, resume, get, post, saveJob, progress, platforms = ['localline'],
-  wait = () => new Promise(resolve => setTimeout(resolve, 1500)) }) {
+  allowLocalLineCreation = false, wait = () => new Promise(resolve => setTimeout(resolve, 1500)) }) {
   if (data.localOnly) throw new Error('Remote sync is disabled in local test mode.');
+  if (data.blockingSync) throw Object.assign(new Error('Review the unfinished release in Product Sync.'), { syncConflict: data.blockingSync });
   if (!platforms.length || new Set(platforms).size !== platforms.length || platforms.some(p=>!['localline','square'].includes(p))) throw new Error('Select valid sync destinations.');
   if (platforms.includes('square') && !data.input?.squareEnabled) throw new Error('This product is not enabled for Square.');
   const label = channelNames(platforms), onlyLL = samePlatforms(platforms,['localline']);
@@ -36,6 +40,24 @@ export async function syncProductChannels({ productId, data, resume, get, post, 
   if (job && !samePlatforms(job.platforms || ['localline'], platforms)) throw new Error('Resume the previous sync for its original destinations first.');
   if (!job) {
     if (!data.revisionId) throw new Error('Save complete pricing inputs before syncing.');
+    if (platforms.includes('localline') && data.localLineProductId === 0 && !allowLocalLineCreation) {
+      throw new Error('Confirm creation before syncing this unlinked product to Local Line.');
+    }
+    const ending = platforms.includes('square') && data.squareSaleEnd;
+    if (ending) {
+      if (!ending.platforms.every(platform => platforms.includes(platform))) {
+        throw new Error('The saved sale covers Local Line and Square. Select Sync Both to turn it off in both before updating prices.');
+      }
+      progress(`Turning off the saved sale in ${channelNames(ending.platforms)}…`);
+      const path = `enterprise-promotions/${ending.id}`;
+      if (ending.status === 'pending') await post(`${path}/approve`, {});
+      const result = await post(`${path}/publish`, {});
+      if (result.status !== 'cancelled' || result.squareStatus !== 'cancelled') {
+        throw new Error('The Square sale removal is still pending. Review the saved sale status before updating prices.');
+      }
+      data = await get(`enterprise-pricing/products/${productId}/sync`);
+      if (data.blockingSync) throw Object.assign(new Error('Review the unfinished release in Product Sync.'), { syncConflict: data.blockingSync });
+    }
     if (platforms.includes('localline') && data.syncBlocker) throw new Error(data.syncBlocker);
     progress('Checking saved prices and permissions…');
     if (['pending', 'local-preview'].includes(data.revisionStatus)) {
@@ -45,6 +67,7 @@ export async function syncProductChannels({ productId, data, resume, get, post, 
     const audit = await post('product-sync/audits', { platforms, productIds: [Number(productId)],
       productScope: 'selected', vendorGroup: 'all', enterpriseRevisionId: data.revisionId,
       ...(platforms.includes('square') ? { includeSquareImages: true } : {}),
+      ...(allowLocalLineCreation && platforms.includes('localline') ? { allowLocalLineCreation: true } : {}),
       publicationScope: onlyLL ? 'localline-prices-and-sales' : 'enterprise-selected-prices', incoming: false, productEditorSync: true });
     job = { auditId: audit.id, revisionId: data.revisionId, platforms };
     saveJob(job);
@@ -74,7 +97,13 @@ export async function syncProductChannels({ productId, data, resume, get, post, 
       release = await post('product-sync/releases', { auditId: job.auditId, actionIds: actions.map(a => a.id),
         name: `${label} product ${productId} · pricing sync`, background: true });
     } catch (error) {
-      release = await get(receiptPath).catch(() => null);
+      // A known rejection with a confirmed missing receipt has nothing to resume.
+      const receipt = await get(receiptPath).catch(() => undefined);
+      if (receipt === null && [400, 401, 403, 404, 409, 422].includes(error.status)) {
+        saveJob(null);
+        throw error;
+      }
+      release = receipt;
       if (!release) throw new Error(`Could not confirm the sync request. Click Resume sync to recover this same request. ${error.message}`);
     }
   }

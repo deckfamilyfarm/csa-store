@@ -15,7 +15,7 @@ export function effectiveProductSale(productId, packages, desired, promotions, n
   const active = related.filter(p=>!['pending','cancelled','expired'].includes(p.status) && promotionIsActive(p.input,now));
   const simple = active.length===1 && active[0].input.packageIds.length===ids.size && active[0].input.packageIds.every(id=>ids.has(Number(id)));
   return {revision:0, active:active.length>0, discountBp:simple?active[0].input.discountBp:0,
-    channels:simple?active[0].input.channels:[], complex:related.length>0&&!simple, promotionId:simple?active[0].id:null};
+    channels:simple?active[0].input.channels:[], complex:related.length>0&&(!simple || related.some(p=>p.input.vendorSaleCosts)), promotionId:simple?active[0].id:null};
 }
 export async function readProductSales(connection, productIds) {
   if (!productIds.length) return new Map();
@@ -76,9 +76,11 @@ export async function saveProductSale(productId, body, user) {
       if(Number(held[0].acquired)!==1) fail('A sale publication is running. Try again when it finishes.');
       locks.push(saleLock);
       const i=parse(sale.input_json);
+      if(i.vendorSaleCosts) fail('This sale includes a temporary vendor Cost. Manage it in Review & Publish → Sales.');
       if(i.packageIds.length!==ids.length||!i.packageIds.every(id=>ids.includes(id))||Date.parse(i.startAt)>Date.now()||i.endAt||
         i.channels.length!==(input.squareEnabled?2:1)) fail('This product has a scheduled or package/channel-specific sale. Review it in Sales first.');
-      if(['partial','cancelling'].includes(sale.status)||['sending','confirming','uncertain'].includes(sale.square_status)) fail('Finish the existing sale publication before editing it.');
+      const confirmedSquareOnly = bp===0 && sale.status==='partial' && sale.square_status==='verified' && sale.localline_status==='excluded';
+      if((['partial','cancelling'].includes(sale.status) && !confirmedSquareOnly)||['sending','confirming','uncertain'].includes(sale.square_status)) fail('Finish the existing sale publication before editing it.');
     }
     const supersedes=related.filter(s=>s.status!=='pending').map(s=>Number(s.id));
     const locations=related.map(s=>parse(s.input_json).squareLocationIds).find(l=>l?.length)||String(process.env.SQUARE_LOCATION_ID||'').split(',').filter(Boolean);

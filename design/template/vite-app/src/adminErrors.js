@@ -10,6 +10,7 @@ export async function adminResponseError(response, fallback) {
   if (response.status === 409) {
     error.farmStockConflict = payload?.farmStockConflict;
     error.inventoryConflict = payload?.inventoryConflict;
+    error.syncConflict = payload?.syncConflict;
   }
   return error;
 }

@@ -1,16 +1,20 @@
 import React from "react";
 import { squareSyncAttempted } from './pricingWarningDetails.js';
 
-export function PricingSyncStatus({ row, onReview }) {
+export function PricingSyncStatus({ row, onLocalLineSync, onReview }) {
   const channels = row.sync?.channels || [{ platform: "localline", label: "LL", state: "attention", reason: "Waiting for channel comparison" },
     ...(row.input?.squareEnabled ? [{ platform: "square", label: "Sq", state: "attention", reason: "Waiting for channel comparison" }] : [])];
-  const description = channels.map(channel => `${channel.platform === "square" ? "Square" : "Local Line"}: ${
-    channel.state === 'matched' ? row.sync?.basis === 'imported' ? 'matches imported prices; live sync not verified' : 'prices match the latest channel check'
-      : channel.platform === 'square' && !squareSyncAttempted(row) ? 'not synced yet' : channel.reason}`).join('. ');
-  return <button type="button" className="pricing-sync-status" onClick={onReview} title={description}
-    aria-label={`${row.name}: ${description}. Open product Sync`}>
-    {channels.map(channel => <span className={`pricing-sync-badge${channel.state === 'matched' ? ' is-matched' : ''}`} aria-hidden="true" key={channel.platform}>
-      {channel.label}{channel.state === 'matched' ? ' ✓' : ''}
-    </span>)}
-  </button>;
+  return <div className="pricing-sync-status">
+    {channels.map(channel => {
+      const isSquare = channel.platform === 'square';
+      const matched = channel.state === 'matched';
+      const action = isSquare ? 'Review Square sync' : 'Sync Local Line';
+      const status = matched ? (row.sync?.basis === 'imported' ? 'Matches imported prices. Live sync is unverified.' : 'Prices match the latest channel check.')
+        : isSquare && !squareSyncAttempted(row) ? 'Awaiting first sync.' : channel.reason;
+      return <button key={channel.platform} type="button" className={`pricing-sync-badge${matched ? ' is-matched' : ''}`}
+        onClick={isSquare ? onReview : onLocalLineSync} title={`${action} · ${status}`} aria-label={`${action} for ${row.name}. ${status}`}>
+        {isSquare ? channel.label : 'Sync LL'}{matched ? ' ✓' : ''}
+      </button>;
+    })}
+  </div>;
 }

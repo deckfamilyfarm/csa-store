@@ -7,6 +7,7 @@ import enterprisePricingRouter from "./enterprisePricing.js";
 import enterprisePromotionsRouter from "./enterprisePromotions.js";
 import { assertLegacyPricingPublicationAllowed, assertNoMigratedLegacySquarePublication } from "../lib/enterprisePricingService.js";
 import { saveInventoryToLocalLine, saveInventoryBatch, refreshFullFarmInventory } from "../lib/inventorySync.js";
+import { withSyncLock } from "../lib/productSyncSchema.js";
 import { saveProductFarmStock } from "../lib/productFarmStock.js";
 import { farmInventorySnapshot } from "../lib/farmInventory.js";
 import { validateVendorAssignment, validateSavedProductVendor } from "../lib/productVendor.js";
@@ -97,7 +98,7 @@ import {
   isNoMarkupProduct,
   isSourcePricingVendor
 } from "../lib/productPricing.js";
-import { hasAdminPermission } from "../lib/adminRoles.js";
+import { hasAdminPermission, PRODUCT_DELETE_ROLES } from "../lib/adminRoles.js";
 import { saveProductMarkupOverride } from "../lib/productMarkup.js";
 import { saveCustomerPriceOverrides } from '../lib/customerPriceOverrideSave.js';
 import { assertProductWideSaleAllowed } from '../lib/customerPriceOverrides.js';
@@ -3548,7 +3549,7 @@ async function duplicateLocalProductRecord(connection, sourceProductId, { forPri
 
 async function loadProductDeleteContext(connection, productId) {
   const [productRows] = await connection.query(
-    "SELECT id FROM products WHERE id = ? LIMIT 1",
+    "SELECT id FROM products WHERE id = ? FOR UPDATE",
     [productId]
   );
   if (!productRows[0]) {
@@ -3556,7 +3557,7 @@ async function loadProductDeleteContext(connection, productId) {
   }
 
   const [productMetaRows] = await connection.query(
-    "SELECT local_line_product_id AS localLineProductId FROM local_line_product_meta WHERE product_id = ? LIMIT 1",
+    "SELECT local_line_product_id AS localLineProductId FROM local_line_product_meta WHERE product_id = ? FOR UPDATE",
     [productId]
   ).catch((error) => {
     if (isMissingTableError(error, "local_line_product_meta")) return [[]];
@@ -3569,8 +3570,6 @@ async function loadProductDeleteContext(connection, productId) {
 }
 
 async function deleteProductRecord(connection, productId) {
-  await loadProductDeleteContext(connection, productId);
-
   const [packageRows] = await connection.query(
     "SELECT id FROM packages WHERE product_id = ?",
     [productId]
@@ -3616,8 +3615,6 @@ async function deleteProductRecord(connection, productId) {
     throw error;
   });
   await connection.query("DELETE FROM products WHERE id = ?", [productId]);
-
-  return { productId };
 }
 
 async function loadAdminRoleKeysForUser(userId) {
@@ -10724,46 +10721,56 @@ router.post("/products/:id/duplicate", requireAdminPermission(["inventory_admin"
   }
 });
 
-router.delete("/products/:id", requireAdminPermission(["inventory_admin", "pricing_admin", "membership_admin", "local_pricelist_admin"]), async (req, res) => {
-  const pool = getPool();
+router.delete("/products/:id", requireAdminPermission(PRODUCT_DELETE_ROLES), async (req, res) => {
   const productId = Number(req.params.id);
-  if (!Number.isFinite(productId)) {
+  if (!Number.isSafeInteger(productId) || productId <= 0) {
     return res.status(400).json({ error: "Invalid product id" });
   }
+  // Older callers omit this parameter. The Pricing editor sends the target shown
+  // in its confirmation, using zero for an unlinked product.
+  const expectedLink = req.query?.expectedLocalLineProductId;
+  if (expectedLink !== undefined && (typeof expectedLink !== "string" ||
+    !/^\d+$/.test(expectedLink) || !Number.isSafeInteger(Number(expectedLink)))) {
+    return res.status(400).json({ error: "Invalid confirmed Local Line product id." });
+  }
 
-  const connection = await pool.getConnection();
   try {
     await ensureLocalLineSyncSchema().catch((error) => {
       console.warn("Local Line schema bootstrap skipped for /admin/products/:id DELETE:", error.message);
     });
 
-    const deleteContext = await loadProductDeleteContext(connection, productId);
-    const localLineProductId = Number(deleteContext.localLineProductId || 0);
-
-    if (localLineProductId > 0) {
-      if (!hasAdminPermission(req.admin?.adminRoles || [], "localline_push")) {
-        return res.status(403).json({
-          error: "Deleting a Local Line-linked product requires Local Line Push permission."
-        });
+    const result = await withSyncLock("csa-store:scheduled-pricelist-releases", async connection => {
+      let remoteConfirmed = false;
+      await connection.beginTransaction();
+      try {
+        const { localLineProductId } = await loadProductDeleteContext(connection, productId);
+        if (expectedLink !== undefined && Number(expectedLink) !== localLineProductId) {
+          throw Object.assign(new Error("The Local Line link changed. Review the product and confirm deletion again."), { status: 409 });
+        }
+        if (localLineProductId > 0 && !hasAdminPermission(req.admin?.adminRoles || [], "localline_push")) {
+          throw Object.assign(new Error("Deleting a Local Line-linked product requires Local Line Push permission."), { status: 403 });
+        }
+        // Check the local cleanup while it can still be rolled back, before
+        // permanently changing a linked listing.
+        await deleteProductRecord(connection, productId);
+        if (localLineProductId > 0) {
+          await deleteLocalLineProductById(localLineProductId);
+          remoteConfirmed = true;
+        }
+        await connection.commit();
+        return { ok: true, productId, remoteDeleted: remoteConfirmed, localLineProductId: localLineProductId || null };
+      } catch (error) {
+        await connection.rollback().catch(() => {});
+        if (remoteConfirmed) {
+          throw Object.assign(new Error("Local Line deletion was confirmed, but local cleanup could not be confirmed. Refresh the product list and retry if the product is still listed.", { cause: error }), { status: 500 });
+        }
+        throw error;
       }
-      await deleteLocalLineProductById(localLineProductId);
-    }
-
-    await connection.beginTransaction();
-    const deleted = await deleteProductRecord(connection, productId);
-    await connection.commit();
-    return res.json({
-      ok: true,
-      productId: deleted.productId,
-      remoteDeleted: localLineProductId > 0,
-      localLineProductId: localLineProductId > 0 ? localLineProductId : null
     });
+    return res.json(result);
   } catch (error) {
-    await connection.rollback().catch(() => {});
-    const status = error?.message === "Product not found" ? 404 : 400;
+    const status = error.status || (error?.message === "Product not found" ? 404 : 400);
     return res.status(status).json({ error: error?.message || "Unable to delete product" });
-  } finally {
-    connection.release();
   }
 });
 

@@ -53,6 +53,7 @@ test("saved prices activate locally before independently approved channel public
   const square = new Map([["I1", item], ["V1", variation]]);
   const writes = [];
   let failNextSaleRestore = false, loseEnterpriseCreateResponse=false;
+  let sharedSquareRule = null, loseDiscountDeleteResponse = false;
   const createdProducts=new Map();
   t.mock.method(globalThis, "fetch", async (url, options = {}) => {
     const parsed = new URL(url), method = options.method || "GET", body = options.body ? JSON.parse(options.body) : null;
@@ -81,11 +82,18 @@ test("saved prices activate locally before independently approved channel public
       if (method === "PATCH") { writes.push({ platform: "localline", body }); Object.assign(remote, structuredClone(body)); }
       return json(remote);
     }
-    if (parsed.pathname === "/v2/catalog/list") return json({ objects: parsed.searchParams.get("types") === "ITEM" ? [item] : [] });
+    if (parsed.pathname === "/v2/catalog/list") {
+      const type = parsed.searchParams.get("types");
+      return json({ objects: type === "ITEM" ? [item] : type === 'PRICING_RULE' && sharedSquareRule ? [sharedSquareRule] : [] });
+    }
     if (parsed.pathname.endsWith("/batch-retrieve")) return json({ objects: body.object_ids.map(value => square.get(value)).filter(Boolean) });
     if (method === "DELETE" && parsed.pathname.startsWith("/v2/catalog/object/")) {
       const objectId = parsed.pathname.split("/").at(-1);
       square.set(objectId, { ...square.get(objectId), is_deleted: true });
+      if (objectId === 'PROMO0' && loseDiscountDeleteResponse) {
+        loseDiscountDeleteResponse = false;
+        throw new Error('Lost Square discount deletion response');
+      }
       return json({ deleted_object_ids: [objectId] });
     }
     if (parsed.pathname.endsWith("/batch-upsert")) {
@@ -93,6 +101,11 @@ test("saved prices activate locally before independently approved channel public
       if (body.batches[0].objects.some(value => value.type === "DISCOUNT")) {
         const id_mappings = body.batches[0].objects.map((value, index) => ({ client_object_id: value.id, object_id: `PROMO${index}` }));
         const objects = body.batches[0].objects.map((value, index) => ({ ...value, id: `PROMO${index}`, version: 1 }));
+        for (const object of objects.filter(value => value.type === 'PRICING_RULE')) {
+          for (const key of ['discount_id', 'match_products_id']) {
+            object.pricing_rule_data[key] = id_mappings.find(value => value.client_object_id === object.pricing_rule_data[key]).object_id;
+          }
+        }
         objects.forEach(value => square.set(value.id, value));
         return json({ id_mappings, objects });
       }
@@ -153,8 +166,10 @@ test("saved prices activate locally before independently approved channel public
   assert.deepEqual(restoredCheck.actions.map(action => action.id), actions.map(action => action.id));
   assert.equal((await readEnterpriseReviewChecks(pool, [999999])).size, 0, "old approval does not authorize a different revision");
   const release = await sync.createProductSyncRelease({ auditId: audit.id, actionIds: actions.map(row => row.id) }, user);
+  assert.equal((await pricing.getEnterprisePricingSync(1)).blockingSync.releaseId, release.id, 'Pricing shows a conflicting release even when the broader pricing workflow created it');
   const finished = await sync.runProductSyncRelease(release.id, { user, allowFuture: true });
   assert.equal(finished.status, "completed");
+  assert.equal((await pricing.getEnterprisePricingSync(1)).blockingSync, null);
   assert.equal(remote.packages[0].unit_price,5,"vendor Cost survives full publication");
   const restoredRelease = (await readEnterpriseReviewChecks(pool, [draft.revisionId])).get(draft.revisionId);
   assert.ok(restoredRelease.actions.every(action => action.releaseId === release.id && action.releaseStatus === "completed" && action.publicationStatus === "completed"));
@@ -218,9 +233,22 @@ test("saved prices activate locally before independently approved channel public
     assert.equal(square.get('V1').item_variation_data.price_money.amount,1200);
     const off=await saveProductSale(1,{discountBp:0,expectedRevision:1,expectedPricingRevision:draft.revisionId},{userId:1});
     assert.equal((await readSavedEnterprisePricing(pool,[1])).get(1).output.packages[0].localLineSaleCents,1080);
+    assert.deepEqual((await pricing.getEnterprisePricingSync(1)).squareSaleEnd,
+      { id: off.promotionId, status: 'pending', platforms: ['localline', 'square'] });
     await promotions.approveEnterprisePromotion(off.promotionId,{userId:2});
+    square.get('V1').item_variation_data.price_money.amount=1250;
+    sharedSquareRule = { id:'OTHER', type:'PRICING_RULE', pricing_rule_data:{discount_id:'PROMO0'} };
+    await assert.rejects(promotions.publishEnterprisePromotion(off.promotionId,{userId:2}), /Another Square pricing rule/);
+    assert.ok(!square.get('PROMO2').is_deleted && !square.get('PROMO0').is_deleted);
+    sharedSquareRule = null;
+    loseDiscountDeleteResponse = true;
     await promotions.publishEnterprisePromotion(off.promotionId,{userId:2});
     assert.equal((await promotions.getEnterprisePromotion(saved.promotionId)).status,'cancelled');
+    assert.equal(square.get('PROMO2').is_deleted,true,'cancellation removes the automatic rule');
+    assert.equal(square.get('PROMO0').is_deleted,true,'cancellation confirms the Discount object is removed, even after a lost response');
+    assert.equal((await pricing.getEnterprisePricingSync(1)).squareSaleEnd,null);
+    assert.equal(square.get('V1').item_variation_data.price_money.amount,1250,'retiring a sale preserves the current Square price');
+    square.get('V1').item_variation_data.price_money.amount=1200;
     await pool.query('DELETE FROM enterprise_product_sales WHERE product_id=1');
   });
   const saleInput = { name: "Market sausage", discountBp: 2000, packageIds: [10],
@@ -245,6 +273,37 @@ test("saved prices activate locally before independently approved channel public
   assert.equal(expired.status, "expired");
   assert.equal(remote.packages[0].unit_price,5,"sale expiry preserves vendor Cost");
   assert.deepEqual(remote.packages[0].price_list_entries.map(row => row.adjustment_value), [10.8, 10.8, 10.8]);
+  await t.test('Local Line applies the approved vendor sale Cost only while the sale is active', async () => {
+    const { saveProductSale } = await import('./enterpriseProductSales.js');
+    const old = await saveProductSale(1, {discountBp:5000,expectedRevision:0,expectedPricingRevision:draft.revisionId}, {userId:1});
+    const input = { ...saleInput, name: 'Deck Family Farm sale', channels: ['localline'], discountBp: 5000, vendorSaleCosts: { 10: 250 }, replacePendingSaleId:old.promotionId };
+    await assert.rejects(promotions.previewEnterprisePromotion({ ...input, channels: ['square'] }), /Include Local Line/);
+    await assert.rejects(promotions.previewEnterprisePromotion({ ...input, vendorSaleCosts: { 11: 250 } }), /selected package/);
+    await assert.rejects(promotions.previewEnterprisePromotion({ ...input, vendorSaleCosts: { 10: 500 } }), /below the regular package Cost/);
+    const beforeDraft = writes.length;
+    const funded = await promotions.saveEnterprisePromotionDraft(input, { userId: 1 });
+    assert.equal(funded.output.packages[0].vendorCostCents, 500);
+    assert.equal(funded.output.packages[0].vendorSaleCostCents, 250);
+    assert.equal(funded.output.packages[0].vendorName, 'Deck Family Farm');
+    assert.equal(funded.output.localLinePrices[0].saleCents, 540);
+    assert.equal((await promotions.getEnterprisePromotion(old.promotionId)).status, 'cancelled');
+    await assert.rejects(promotions.saveEnterprisePromotionDraft(input, {userId:1}), /existing sale changed/);
+    await assert.rejects(saveProductSale(1, {discountBp:3000,expectedRevision:0,expectedPricingRevision:draft.revisionId}, {userId:1}), /temporary vendor Cost/);
+    assert.match((await pricing.getEnterprisePricingSync(1)).syncBlocker, /temporary vendor Cost/);
+    await promotions.approveEnterprisePromotion(funded.id, { userId: 2 });
+    assert.equal(writes.length, beforeDraft);
+    const start = new Date('2026-11-01T17:00:00Z');
+    assert.equal((await promotions.publishEnterprisePromotion(funded.id, { userId: 2 }, start)).status, 'active');
+    assert.equal(remote.packages[0].unit_price, 2.5);
+    assert.deepEqual(remote.packages[0].price_list_entries.map(row => row.adjustment_value), [5.4, 5.4, 5.4]);
+    assert.equal(await pricing.enterpriseRevisionMarker(1, draft.revisionId), null, 'regular price sync cannot overwrite the active sale Cost');
+    await promotions.publishEnterprisePromotion(funded.id, { userId: 2 }, start);
+    assert.equal(writes.length, beforeDraft + 1, 'verified retries do not rewrite the sale');
+    assert.equal((await promotions.publishEnterprisePromotion(funded.id, { userId: 2 }, new Date('2026-11-02T17:00:00Z'))).status, 'expired');
+    assert.equal(remote.packages[0].unit_price, 5);
+    assert.deepEqual(remote.packages[0].price_list_entries.map(row => row.adjustment_value), [10.8, 10.8, 10.8]);
+    assert.ok(writes.slice(beforeDraft).every(w => w.platform === 'localline'));
+  });
   const secondSale = await promotions.saveEnterprisePromotionDraft({ ...saleInput, name: "Until turned off", startAt: "2026-11-03T16:00:00Z", endAt: null }, { userId: 1 });
   await promotions.approveEnterprisePromotion(secondSale.id, { userId: 2 });
   await promotions.publishEnterprisePromotion(secondSale.id, { userId: 2 });
@@ -440,17 +499,29 @@ test("saved prices activate locally before independently approved channel public
     body.previewHash=(await creation.previewEnterpriseProductCreation(body)).previewHash;
     const created=await creation.createEnterpriseProduct(body,{userId:1});
     await pricing.approveEnterprisePricingRevision(created.revisionId,{userId:2});
-    const review=async revision=>{
-      const audit=await sync.createProductSyncAudit({platforms:['localline'],productIds:[revision.productId],productScope:'selected',vendorGroup:'all',enterpriseRevisionId:revision.revisionId},user);
+    const check=async (revision, options)=>{
+      const audit=await sync.createProductSyncAudit({platforms:['localline'],productIds:[revision.productId],productScope:'selected',vendorGroup:'all',enterpriseRevisionId:revision.revisionId,...options},user);
       let result;for(let n=0;n<100;n++){result=await sync.getProductSyncAudit(audit.id);if(result.status!=='running')break;await new Promise(resolve=>setTimeout(resolve,10));}
       const actions=(await sync.listProductSyncActions(audit.id,{status:'all'})).rows;
+      return {audit,actions};
+    };
+    const review=async (revision, options)=>{
+      const {audit,actions}=await check(revision,options);
       assert.equal(actions[0].status,'changed',JSON.stringify(actions.map(row=>({status:row.status,message:row.message}))));
       return sync.createProductSyncRelease({auditId:audit.id,actionIds:actions.map(row=>row.id)},user);
     };
-    const release=await review(created),finished=await sync.runProductSyncRelease(release.id,{user,allowFuture:true});
+    const editorOptions={publicationScope:'localline-prices-and-sales',productEditorSync:true};
+    const unconfirmed=await check(created,editorOptions);
+    assert.equal(unconfirmed.actions[0].status,'blocked');
+    assert.match(unconfirmed.actions[0].message,/Create in Local Line/);
+    const before=writes.length;
+    const release=await review(created,{...editorOptions,allowLocalLineCreation:true});
+    assert.equal(writes.length,before,'Reviewing creation does not write to Local Line');
+    const finished=await sync.runProductSyncRelease(release.id,{user,allowFuture:true});
     assert.equal(finished.status,'completed',JSON.stringify(finished.actions.map(row=>row.message)));
     const remoteId=(await pool.query('SELECT local_line_product_id AS id FROM local_line_product_meta WHERE product_id=?',[created.productId]))[0][0].id;
     const remote=createdProducts.get(remoteId);
+    assert.equal(remote.visible,false,'Creation preserves the product’s saved visibility');
     assert.deepEqual(remote.packages.map(pkg=>pkg.unit_price),[3,6]);
     assert.deepEqual(remote.packages.map(pkg=>pkg.price_list_entries.map(entry=>[entry.price_list,entry.adjustment_value])),[[[3,4.65],[4,4.65]],[[3,9.3],[4,9.3]]]);
     assert.equal((await pool.query('SELECT COUNT(*) n FROM local_line_package_meta WHERE product_id=? AND local_line_package_id>0',[created.productId]))[0][0].n,2);

@@ -50,6 +50,22 @@ async function bootstrap() {
 export const parseJson = (value, fallback = null) => value == null ? fallback : typeof value === "string" ? JSON.parse(value) : value;
 export const utcNow = () => new Date().toISOString().slice(0, 19).replace("T", " ");
 export function isoUtc(value) { return value ? `${String(value).replace(" ", "T")}Z` : null; }
+
+export async function findProductSyncConflict(connection, productIds) {
+  const [[release]] = await connection.query(`SELECT r.id AS releaseId, r.audit_id AS auditId, r.name, r.status,
+    a.product_name AS productName, ra.message
+    FROM product_sync_release_actions ra JOIN product_sync_actions a ON a.id=ra.action_id
+    JOIN product_sync_releases r ON r.id=ra.release_id
+    WHERE a.product_id IN (?) AND r.status <> 'cancelled' AND ra.status IN ('pending','working','failed','held')
+    ORDER BY r.id, ra.id LIMIT 1`, [productIds]);
+  if (release) return release;
+  const [[batch]] = await connection.query(`SELECT b.id AS batchId, b.name, b.status, i.product_name AS productName
+    FROM pricelist_change_items i JOIN pricelist_change_batches b ON b.id=i.batch_id
+    WHERE i.product_id IN (?) AND b.status IN ('scheduled','running') AND i.status IN ('pending','local_applied')
+    ORDER BY b.id, i.id LIMIT 1`, [productIds]);
+  return batch || null;
+}
+
 export async function withSyncLock(name, callback) {
   const connection = await getPool().getConnection();
   let acquired = false;

@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { getPool } from "../db.js";
 import { ensureEnterprisePricingSchema } from "./enterprisePricingSchema.js";
 import { buildSquarePromotionCatalogObjects, localLineSaleMatches, localLineSalePatch, promotionEndTime, normalizePromotion, promotionPrices, promotionsOverlap } from "./enterprisePromotionsCore.js";
-import { fetchSquare, getSquareConfig, loadSquareMeasurementUnits, squareLocationPriceIssue } from "./squareStoreSync.js";
+import { batchRetrieveSquareObjects, fetchSquare, getSquareConfig, loadSquareMeasurementUnits, squareLocationPriceIssue } from "./squareStoreSync.js";
 import { planSquareUnit } from "./squarePricingUnits.js";
 import { fetchLocalLineProduct, patchLocalLineProduct, loadLocalLineSyncContext, verifyReviewedLocalLineVendor } from "../localLine.js";
 import { getLocalLineAccessToken } from "../localLineAuth.js";
@@ -41,29 +41,42 @@ export async function getEnterprisePromotion(promotionId) {
 async function frozenPromotion(promotion, connection = getPool()) {
   const ids = promotion.packageIds;
   const [packages] = await connection.query(`SELECT p.id AS packageId, p.product_id AS productId, p.name AS packageName,
-    prod.exclude_from_snap AS excludeFromSnap,prod.exclude_from_guest AS excludeFromGuest,
+    prod.exclude_from_snap AS excludeFromSnap,prod.exclude_from_guest AS excludeFromGuest, v.id AS vendorId, v.name AS vendorName,
     s.active_revision_id AS activeRevisionId, r.status AS pricingStatus, r.input_json AS pricingInput, r.output_json AS pricingOutput,
+    ll.status AS localLinePricingStatus, sq.status AS squarePricingStatus,
     lm.local_line_package_id AS localLinePackageId, pm.local_line_product_id AS localLineProductId,
     l.square_variation_id AS squareVariationId
-    FROM packages p JOIN products prod ON prod.id=p.product_id LEFT JOIN enterprise_pricing_product_state s ON s.product_id=p.product_id
+    FROM packages p JOIN products prod ON prod.id=p.product_id LEFT JOIN vendors v ON v.id=prod.vendor_id
+    LEFT JOIN enterprise_pricing_product_state s ON s.product_id=p.product_id
     LEFT JOIN enterprise_pricing_revisions r ON r.id=s.active_revision_id
+    LEFT JOIN enterprise_pricing_publications ll ON ll.revision_id=r.id AND ll.platform='localline'
+    LEFT JOIN enterprise_pricing_publications sq ON sq.revision_id=r.id AND sq.platform='square'
     LEFT JOIN local_line_package_meta lm ON lm.package_id=p.id
     LEFT JOIN local_line_product_meta pm ON pm.product_id=p.product_id
     LEFT JOIN square_variation_links l ON l.package_id=p.id AND l.approved_at IS NOT NULL
     WHERE p.id IN (?)`, [ids]);
   if (packages.length !== ids.length) fail("One or more packages were not found or have duplicate Square links.", 409);
   const frozen = packages.map(pkg => {
-    if (!pkg.activeRevisionId || (process.env.CSA_LOCAL_ONLY !== "true" && pkg.pricingStatus !== "active")) fail(`${pkg.packageName}: approve and verify regular enterprise pricing first.`, 409);
+    const channelStatuses = { localline: pkg.localLinePricingStatus, square: pkg.squarePricingStatus };
+    const verified = ['approved', 'partial'].includes(pkg.pricingStatus) && promotion.channels.every(channel => channelStatuses[channel] === 'verified');
+    const ending = promotion.endSale && pkg.pricingStatus === 'partial' && promotion.channels.some(channel => channelStatuses[channel] === 'verified');
+    if (!pkg.activeRevisionId || (process.env.CSA_LOCAL_ONLY !== "true" && pkg.pricingStatus !== "active" && !verified && !ending)) fail(`${pkg.packageName}: approve and verify regular enterprise pricing first.`, 409);
     const input = parse(pkg.pricingInput), output = parse(pkg.pricingOutput);
     const regular = output.packages.find(row => Number(row.packageId) === Number(pkg.packageId));
     if (!regular) fail(`${pkg.packageName}: approved package price is missing.`, 409);
     if (promotion.channels.includes("localline") && (!pkg.localLineProductId || !pkg.localLinePackageId)) fail(`${pkg.packageName}: Local Line package mapping is missing.`, 409);
     if (promotion.channels.includes("square") && (!input.squareEnabled || !pkg.squareVariationId)) fail(`${pkg.packageName}: Square eligibility or approved variation mapping is missing.`, 409);
+    const vendorCostCents = enterprisePackageCostCents(output, pkg.packageId);
+    const vendorSaleCostCents = promotion.vendorSaleCosts?.[pkg.packageId];
+    if (vendorSaleCostCents != null && (!pkg.vendorId || !pkg.vendorName?.trim() || vendorSaleCostCents >= vendorCostCents)) {
+      fail(`${pkg.packageName}: choose a named vendor and enter a sale Cost below the regular package Cost.`, 409);
+    }
     return { packageId: Number(pkg.packageId), productId: Number(pkg.productId), packageName: pkg.packageName,
       activeRevisionId: Number(pkg.activeRevisionId), localLinePackageId: pkg.localLinePackageId,
       localLineProductId: pkg.localLineProductId, squareVariationId: pkg.squareVariationId,
       localLineRegularCents: regular.localLineRegularCents, squareRegularCents: regular.squareVariationCents,
-      vendorCostCents: enterprisePackageCostCents(output, pkg.packageId),
+      vendorCostCents,
+      ...(vendorSaleCostCents == null ? {} : { vendorSaleCostCents, vendorId: Number(pkg.vendorId), vendorName: pkg.vendorName }),
       pricingUnit: input.pricingUnit, excludeFromSnap:Boolean(pkg.excludeFromSnap),excludeFromGuest:Boolean(pkg.excludeFromGuest) };
   });
   return { packages: frozen, localLinePrices: promotionPrices(frozen, promotion.endSale ? 0 : promotion.discountBp) };
@@ -75,21 +88,55 @@ async function checkOverlaps(promotion, excludeId = null, connection = getPool()
   if (overlapping) fail(`Promotion ${overlapping.id} overlaps these packages and channels. Review or cancel it first.`, 409);
 }
 
+async function previewPromotion(input, connection, lockReplacement = false) {
+  const promotion = normalizePromotion(input);
+  const replacementId = input.replacePendingSaleId;
+  let replacement = null;
+  let original = null;
+  if (replacementId != null) {
+    if (!validId(replacementId)) fail('Select the pending sale to replace.');
+    const [rows] = await connection.query(`SELECT p.id, p.status, p.input_json, s.product_id AS productId, s.revision
+      FROM enterprise_promotions p JOIN enterprise_product_sales s ON s.promotion_id=p.id WHERE p.id=?${lockReplacement ? ' FOR UPDATE' : ''}`,
+      [Number(replacementId)]);
+    replacement = rows[0];
+    original = replacement && parse(replacement.input_json);
+    if (replacement?.status !== 'pending' || !original?.localProductId || Number(original.localProductId) !== Number(replacement.productId) ||
+      original.packageIds.length !== promotion.packageIds.length || !original.packageIds.every(id => promotion.packageIds.includes(Number(id)))) {
+      fail('The existing sale changed or covers different packages. Review it before replacing it.', 409);
+    }
+  }
+  await checkOverlaps(promotion, replacement?.id ?? null, connection);
+  const output = await frozenPromotion(promotion, connection);
+  if (original && output.packages.some(pkg => pkg.productId !== Number(original.localProductId) || pkg.activeRevisionId !== Number(original.regularRevisionId))) {
+    fail('Regular prices changed since the original sale. Review the current costs and prices before replacing it.', 409);
+  }
+  return { preview: { input: promotion, output }, replacement };
+}
+
 export async function previewEnterprisePromotion(input) {
   await ensureEnterprisePricingSchema();
-  const promotion = normalizePromotion(input);
-  await checkOverlaps(promotion);
-  return { input: promotion, output: await frozenPromotion(promotion) };
+  return (await previewPromotion(input, getPool())).preview;
 }
 
 export async function saveEnterprisePromotionDraft(input, user) {
-  const preview = await previewEnterprisePromotion(input);
-  const [result] = await getPool().query(`INSERT INTO enterprise_promotions
-    (status, input_json, output_json, editor_id, created_at, updated_at)
-    VALUES ('pending', ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())`, [JSON.stringify(preview.input), JSON.stringify(preview.output), actor(user)]);
-  await getPool().query(`INSERT INTO enterprise_promotion_events (promotion_id, event, actor_id, details_json, created_at)
-    VALUES (?, 'drafted', ?, ?, UTC_TIMESTAMP())`, [result.insertId, actor(user), JSON.stringify(preview)]);
-  return { id: Number(result.insertId), status: "pending", ...preview };
+  await ensureEnterprisePricingSchema();
+  const connection = await getPool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const { preview, replacement } = await previewPromotion(input, connection, true);
+    const [result] = await connection.query(`INSERT INTO enterprise_promotions
+      (status, input_json, output_json, editor_id, created_at, updated_at)
+      VALUES ('pending', ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())`, [JSON.stringify(preview.input), JSON.stringify(preview.output), actor(user)]);
+    await event(connection, result.insertId, 'drafted', user, replacement ? { ...preview, replacesPromotionId: replacement.id } : preview);
+    if (replacement) {
+      await connection.query("UPDATE enterprise_promotions SET status='cancelled', cancelled_at=UTC_TIMESTAMP(), updated_at=UTC_TIMESTAMP() WHERE id=?", [replacement.id]);
+      await connection.query('DELETE FROM enterprise_product_sales WHERE product_id=? AND promotion_id=?', [replacement.productId, replacement.id]);
+      await event(connection, replacement.id, 'replaced_pending', user, { replacementId: result.insertId, saleRevision: replacement.revision });
+    }
+    await connection.commit();
+    return { id: Number(result.insertId), status: "pending", ...preview };
+  } catch (error) { await connection.rollback(); throw error; }
+  finally { connection.release(); }
 }
 
 export async function approveEnterprisePromotion(promotionId, user) {
@@ -181,7 +228,7 @@ function squarePublicationAllowed() {
   }
 }
 
-async function checkExternalSquareRules(input) {
+async function checkExternalSquareRules(input, packages) {
   const [finished] = await getPool().query("SELECT id, square_receipt_json AS receiptJson FROM enterprise_promotions WHERE status IN ('expired','cancelled') AND square_receipt_json IS NOT NULL");
   const managedFinishedRules = new Set(finished.map(row => parse(row.receiptJson)?.id_mappings?.find(item => item.client_object_id === `#csa-promo-${row.id}-rule`)?.object_id).filter(Boolean));
   let cursor = null;
@@ -193,7 +240,18 @@ async function checkExternalSquareRules(input) {
       if (rule.is_deleted || rule.pricing_rule_data?.application_mode !== "AUTOMATIC") continue;
       if (managedFinishedRules.has(rule.id)) continue;
       const locations = rule.present_at_all_locations ? input.squareLocationIds : rule.present_at_location_ids || [];
-      if (locations.some(id => input.squareLocationIds.includes(id))) fail("An existing Square automatic discount applies at a selected location. Review stacking in Square before publishing this sale.", 409);
+      if (!locations.some(id => input.squareLocationIds.includes(id))) continue;
+      const data = rule.pricing_rule_data;
+      if (data.discount_target_scope === 'LINE_ITEM' && data.match_products_id &&
+        (!data.apply_products_id || data.apply_products_id === data.match_products_id)) {
+        const [set] = await batchRetrieveSquareObjects([data.match_products_id]);
+        const ids = set?.type === 'PRODUCT_SET' && !set.is_deleted && set.product_set_data?.product_ids_any;
+        if (Array.isArray(ids) && ids.length && !ids.some(id => packages.some(pkg => pkg.squareVariationId === id))) {
+          const entries = await batchRetrieveSquareObjects(ids);
+          if (ids.every(id => entries.some(item => item.id === id && item.type === 'ITEM_VARIATION' && !item.is_deleted))) continue;
+        }
+      }
+      fail("An existing Square automatic discount may apply to these packages at a selected location. Review stacking in Square before publishing this sale.", 409);
     }
     cursor = result.cursor || null;
   } while (cursor);
@@ -227,11 +285,11 @@ export async function publishEnterpriseSquarePromotion(promotionId, user) {
     squarePublicationAllowed();
     const { input, output } = await assertFrozenPromotion(row, connection);
     if (promotionEndTime(input) <= Date.now()) fail("This sale has ended; its Square discount cannot be published.", 409);
-    if (input.channels.includes("localline")) await preflightLocalLinePromotion(output, row.localline_status !== "pending");
+    if (input.channels.includes("localline")) await preflightLocalLinePromotion(output, true);
     await preflightSquareVariations(output);
     const request = parse(row.square_request_json);
     if (!request?.idempotency_key || !request?.batches?.[0]?.objects?.length) fail("Approved Square discount request is missing.", 409);
-    if (!row.square_receipt_json && !["uncertain", "sending", "confirming"].includes(row.square_status)) await checkExternalSquareRules(input);
+    if (!row.square_receipt_json && !["uncertain", "sending", "confirming"].includes(row.square_status)) await checkExternalSquareRules(input, output.packages);
     await connection.query("UPDATE enterprise_promotions SET square_status='sending', updated_at=UTC_TIMESTAMP() WHERE id=?", [promotionId]);
     let receipt = parse(row.square_receipt_json);
     try {
@@ -322,7 +380,7 @@ export async function publishEnterpriseLocalLinePromotion(promotionId, user = nu
         requireProductVendor(context.product, context.vendor);
         if (Number(context.remoteId) !== Number(selected[0].localLineProductId)) fail("Local Line product mapping changed. Review the sale again.", 409);
         const remote = await fetchLocalLineProduct(context.remoteId, token);
-    validateProductBasketMappings(remote, context.product, context.vendor?.name);
+        validateProductBasketMappings(remote, context.product, context.vendor?.name);
         const remoteVendor = Number(remote.vendor?.id ?? remote.vendor);
         await verifyReviewedLocalLineVendor(context, remoteVendor, token);
         for (const pkg of selected) {
@@ -334,7 +392,7 @@ export async function publishEnterpriseLocalLinePromotion(promotionId, user = nu
           const payload = localLineSalePatch(remote, selected, listIds, saleActive);
           await patchLocalLineProduct(context.remoteId, token, payload);
           const confirmed = await fetchLocalLineProduct(context.remoteId, token);
-          if (!localLineSaleMatches(confirmed, selected, listIds, saleActive)) fail("Local Line did not confirm all three active sale basket prices. Review the remote product before retrying.", 409);
+          if (!localLineSaleMatches(confirmed, selected, listIds, saleActive)) fail("Local Line did not confirm the package Cost and basket prices. Review the remote product before retrying.", 409);
         }
       }
       const status = saleActive ? "active" : forceRestore ? "cancelled" : "expired";
@@ -371,8 +429,12 @@ async function publishPromotion(promotionId, user = null, now = new Date()) {
     if(!['approved','scheduled','active','partial'].includes(promotion.status)) fail('Approve the sale before publishing.',409);
     const [states]=await getPool().query('SELECT promotion_id FROM enterprise_product_sales WHERE product_id=?',[promotion.input.localProductId]);
     if(Number(states[0]?.promotion_id)!==Number(promotionId)) fail('The local sale changed. Review its latest version.',409);
-    // Validate both destinations before retiring the old managed sale.
-    if(promotion.input.channels.includes('square')) { squarePublicationAllowed(); await preflightSquareVariations(promotion.output); }
+    // A replacement discount requires the reviewed Square base price. Ending a
+    // managed discount uses its saved rule ID and leaves the catalog price alone.
+    if(promotion.input.channels.includes('square')) {
+      squarePublicationAllowed();
+      if(!promotion.input.endSale) await preflightSquareVariations(promotion.output);
+    }
     for(const previous of promotion.input.supersedes || []) {
       const old=await getEnterprisePromotion(previous);
       if(!['cancelled','expired'].includes(old.status) && old.input.channels.includes('localline')) await preflightLocalLinePromotion(old.output,true);
@@ -416,16 +478,13 @@ export async function cancelEnterprisePromotion(promotionId, user) {
     await lockedPromotion(promotionId, async (row, connection) => {
       squarePublicationAllowed();
       const receipt = parse(row.square_receipt_json);
-      const ruleClientId = `#csa-promo-${promotionId}-rule`;
-      const ruleId = receipt?.id_mappings?.find(item => item.client_object_id === ruleClientId)?.object_id;
-      if (!ruleId) fail("Managed Square rule ID is missing. Resolve its saved receipt before cancelling.", 409);
+      const issuedId = suffix => receipt?.id_mappings?.find(item => item.client_object_id === `#csa-promo-${promotionId}-${suffix}`)?.object_id;
+      const ruleId = issuedId('rule'), discountId = issuedId('discount');
+      if (!ruleId || !discountId || ruleId === discountId) fail("The managed Square rule or discount ID is missing. Resolve its saved receipt before cancelling.", 409);
       try {
-        try { await fetchSquare(`/v2/catalog/object/${encodeURIComponent(ruleId)}`, { method: "DELETE" }); }
-        catch (error) { if (!/\(404\)/.test(error.message)) throw error; }
-        const found = await fetchSquare("/v2/catalog/batch-retrieve", { method: "POST", body: JSON.stringify({ object_ids: [ruleId], include_deleted_objects: true }) });
-        if ((found.objects || []).some(object => object.id === ruleId && !object.is_deleted)) fail("Square pricing rule is still active. Check it before restoring Local Line.", 409);
+        await removeSquareSaleObjects(ruleId, discountId);
         await connection.query("UPDATE enterprise_promotions SET square_status='cancelled', updated_at=UTC_TIMESTAMP() WHERE id=?", [promotionId]);
-        await event(connection, promotionId, "square_cancelled", user, { ruleId });
+        await event(connection, promotionId, "square_cancelled", user, { ruleId, discountId });
       } catch (error) {
         await connection.query("UPDATE enterprise_promotions SET square_status='uncertain', last_error=?, updated_at=UTC_TIMESTAMP() WHERE id=?", [error.message, promotionId]);
         throw error;
@@ -443,6 +502,42 @@ export async function cancelEnterprisePromotion(promotionId, user) {
     await getPool().query("UPDATE enterprise_promotions SET status='cancelled', cancelled_at=COALESCE(cancelled_at, UTC_TIMESTAMP()) WHERE id=?", [promotionId]);
   }
   return getEnterprisePromotion(promotionId);
+}
+
+async function removeSquareSaleObjects(ruleId, discountId) {
+  const lookup = async objectIds => {
+    const response = await fetchSquare('/v2/catalog/batch-retrieve', {
+      method: 'POST', body: JSON.stringify({ object_ids: objectIds, include_deleted_objects: true })
+    });
+    return (response.objects || []).filter(object => !object.is_deleted);
+  };
+  const live = await lookup([ruleId, discountId]);
+  const rule = live.find(object => object.id === ruleId);
+  const discount = live.find(object => object.id === discountId);
+  if ((rule && (rule.type !== 'PRICING_RULE' || rule.pricing_rule_data?.discount_id !== discountId)) ||
+    (discount && discount.type !== 'DISCOUNT')) fail('Square sale objects changed. Review them before turning off the discount.', 409);
+
+  if (discount) {
+    let cursor;
+    do {
+      const query = new URLSearchParams({ types: 'PRICING_RULE' });
+      if (cursor) query.set('cursor', cursor);
+      const page = await fetchSquare(`/v2/catalog/list?${query}`);
+      if ((page.objects || []).some(object => object.id !== ruleId && !object.is_deleted && object.pricing_rule_data?.discount_id === discountId)) {
+        fail('Another Square pricing rule uses this discount. Review the shared discount in Square.', 409);
+      }
+      cursor = page.cursor;
+    } while (cursor);
+  }
+
+  for (const object of [rule, discount].filter(Boolean)) {
+    let deletionError;
+    try { await fetchSquare(`/v2/catalog/object/${encodeURIComponent(object.id)}`, { method: 'DELETE' }); }
+    catch (error) { deletionError = error; }
+    if ((await lookup([object.id])).some(found => found.id === object.id)) {
+      throw deletionError || Object.assign(new Error('Square did not confirm the sale object was removed. Retry the saved cancellation.'), { status: 409 });
+    }
+  }
 }
 
 export async function runDueEnterprisePromotions(now = new Date()) {

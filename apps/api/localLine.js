@@ -241,6 +241,17 @@ async function deleteLocalLineProduct(productId, accessToken) {
   }
 }
 
+async function localLineProductIsDeleted(productId, accessToken) {
+  const response = await fetchLocalLineWithRetry(`${LL_BASEURL}products/${productId}/`, {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  }, `LocalLine GET product ${productId}`);
+  if (response.status === 404) return true;
+  if (!response.ok) throw new Error(`Local Line product verification failed (${response.status}).`);
+  const product = await response.json();
+  if (Number(product?.id) !== productId) throw new Error("Local Line returned a different product during deletion verification.");
+  return product.is_deleted === true || product.is_deleted === 1;
+}
+
 async function createLocalLineProduct(accessToken, payload) {
   assertNoRetiredLocalLinePrices(payload);
   const url = `${LL_BASEURL}products/`;
@@ -1228,13 +1239,30 @@ export async function deleteLocalLineProductById(productId) {
   }
 
   const remoteProductId = Number(productId);
-  if (!Number.isFinite(remoteProductId) || remoteProductId <= 0) {
+  if (!Number.isSafeInteger(remoteProductId) || remoteProductId <= 0) {
     throw new Error("Invalid Local Line product id");
   }
 
   const token = await getLocalLineAccessToken();
-  await deleteLocalLineProduct(remoteProductId, token);
-  return { ok: true, localLineProductId: remoteProductId };
+  const result = { ok: true, localLineProductId: remoteProductId };
+  if (await localLineProductIsDeleted(remoteProductId, token)) return result;
+
+  let deleteError;
+  try {
+    await deleteLocalLineProduct(remoteProductId, token);
+  } catch (error) {
+    deleteError = error;
+  }
+  let deleted;
+  try {
+    deleted = await localLineProductIsDeleted(remoteProductId, token);
+  } catch (error) {
+    throw new Error("Could not confirm the Local Line deletion. The local product was retained. Retry to check its current status.", { cause: error });
+  }
+  if (!deleted) {
+    throw deleteError || new Error("Local Line still lists this product. The local product was retained.");
+  }
+  return result;
 }
 
 // Shared adapter primitives. Callers must enforce reviewed payloads and permissions.

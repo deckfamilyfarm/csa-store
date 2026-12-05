@@ -13,7 +13,7 @@ const router = express.Router();
 router.use(requireAdminPermission(SYNC_ROLES));
 const route = fn => async (req, res) => {
   try { res.json(await fn(req)); }
-  catch (error) { res.status(error.status || 400).json({ error: error.message }); }
+  catch (error) { res.status(error.status || 400).json({ error: error.message, syncConflict: error.syncConflict }); }
 };
 router.get("/status", route(() => productSyncStatus()));
 router.get("/pending", route(req => pendingProductSync(req.query)));

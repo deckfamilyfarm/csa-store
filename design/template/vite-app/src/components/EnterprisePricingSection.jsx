@@ -4,7 +4,8 @@ import { EnterpriseInventoryCell } from "./EnterpriseInventoryCell.jsx";
 import { EnterpriseVisibilityCell } from "./EnterpriseVisibilityCell.jsx";
 import { EnterpriseSaleCell, SalePrice } from "./EnterpriseSaleCell.jsx";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { adminGet, adminPost, adminPut } from "../adminApi.js";
+import { adminDelete, adminGet, adminPost, adminPut } from "../adminApi.js";
+import { hasAdminPermission, PRODUCT_DELETE_ROLES } from "../../../../../apps/api/lib/adminRoles.js";
 import { EnterprisePromotionEditor } from "./EnterprisePromotionEditor.jsx";
 import { EnterpriseMarkupCell } from "./EnterpriseMarkup.jsx";
 import { ProductEditorDialog } from "./ProductEditorDialog.jsx";
@@ -35,7 +36,7 @@ const columns = [
   ["sale", "Sale"], ["llPackage", "FF Package Price"], ["square", "Square"], ["wholesale", "Wholesale"], ["visibility", "FF Visible"], ["inventory", "FF Inventory"], ["sync", "Sync"]
 ];
 
-export function EnterprisePricingSection({ token, roles = [] }) {
+export function EnterprisePricingSection({ token, roles = [], onOpenSyncHistory }) {
   const [creating, setCreating] = useState(false);
   const [createdProductId, setCreatedProductId] = useState(null);
   const onAddProduct = () => setCreating(true);
@@ -50,13 +51,13 @@ export function EnterprisePricingSection({ token, roles = [] }) {
     {['products','bundles'].map(value => <button key={value} role="tab" id={`pricing-${value}-tab`} aria-controls={`pricing-${value}-panel`} aria-selected={tab===value}
       tabIndex={tab===value?0:-1} onClick={()=>selectTab(value)} onKeyDown={e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?'products':e.key==='End'?'bundles':value==='products'?'bundles':'products';selectTab(next);document.getElementById(`pricing-${next}-tab`)?.focus();}}}>{value==='products'?'Products':'Bundles'}</button>)}
   </div>{tab === "products" && onAddProduct && roles.some(role => ["admin", "pricing_admin", "pricing_editor", "local_pricelist_admin"].includes(role)) && <button className="button alt" type="button" onClick={onAddProduct}>+ Add product</button>}</div>
-    <div role="tabpanel" id="pricing-products-panel" aria-labelledby="pricing-products-tab" hidden={tab!=='products'}><EnterpriseProductsSection token={token} roles={roles} createdProductId={createdProductId} /></div>
+    <div role="tabpanel" id="pricing-products-panel" aria-labelledby="pricing-products-tab" hidden={tab!=='products'}><EnterpriseProductsSection token={token} roles={roles} createdProductId={createdProductId} onOpenSyncHistory={onOpenSyncHistory} /></div>
     <div role="tabpanel" id="pricing-bundles-panel" aria-labelledby="pricing-bundles-tab" hidden={tab!=='bundles'}><EnterpriseBundles token={token} roles={roles} active={tab==='bundles'} /></div>
     {creating && <EnterpriseProductCreate token={token} onClose={() => setCreating(false)} onCreated={id => { setCreating(false); setCreatedProductId(id); }} />}
   </div>;
 }
 
-function EnterpriseProductsSection({ token, roles = [], createdProductId }) {
+function EnterpriseProductsSection({ token, roles = [], createdProductId, onOpenSyncHistory }) {
   const tableScrollRef = useRef(null);
   const productInfoRef = useRef(null);
   const saveBusy = useRef(false);
@@ -65,6 +66,8 @@ function EnterpriseProductsSection({ token, roles = [], createdProductId }) {
   const [saleDirty, setSaleDirty] = useState(false);
   const [saleBusy, setSaleBusy] = useState(false);
   const [syncRequestBusy, setSyncRequestBusy] = useState(false);
+  const [listSyncProduct, setListSyncProduct] = useState(null);
+  const [listSyncBusy, setListSyncBusy] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [detailRefresh, setDetailRefresh] = useState(0);
   const [rows, setRows] = useState([]);
@@ -97,9 +100,13 @@ function EnterpriseProductsSection({ token, roles = [], createdProductId }) {
   const [warningRow, setWarningRow] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [summary, setSummary] = useState(null);
   const [markupRefresh, setMarkupRefresh] = useState(0);
   const canEdit = roles.some(role => ["admin", "pricing_admin", "pricing_editor", "local_pricelist_admin"].includes(role));
+  const canDelete = hasAdminPermission(roles, PRODUCT_DELETE_ROLES);
+  const localLineProductId = Number(detail?.product.localLineProductId) || 0;
+  const needsLocalLinePush = localLineProductId > 0 && !hasAdminPermission(roles, "localline_push");
 
   useEffect(() => {
     if (createdProductId) { selectProduct(createdProductId, true); setMarkupRefresh(value => value + 1); }
@@ -248,7 +255,34 @@ function EnterpriseProductsSection({ token, roles = [], createdProductId }) {
   const editorDirty = pricingDirty || infoDirty || packageNameChanges.length > 0 || saleDirty;
   const canSave = (pricingDirty || infoDirty || packageNameChanges.length > 0) && (!pricingDirty || preview?.output);
   const selectedIndex = rows.findIndex(row => Number(row.id) === Number(selectedId));
+  const selectedRow = rows[selectedIndex];
   const canLeaveEditor = () => !saveBusy.current && !saleBusy && !syncRequestBusy && (!editorDirty || window.confirm("Discard unsaved changes to this product?"));
+
+  async function deleteProduct() {
+    if (!detail || !canDelete || needsLocalLinePush || editorDirty || loading || saleBusy || syncRequestBusy || saveBusy.current) return;
+    const destination = localLineProductId > 0 ? "CSA Store and Local Line" : "CSA Store";
+    if (!window.confirm(`Permanently delete “${detail.product.name}” from ${destination}?`)) return;
+    saveBusy.current = true;
+    setDeleting(true);
+    setLoading(true);
+    setMessage("");
+    try {
+      const result = await adminDelete(`products/${selectedId}?expectedLocalLineProductId=${localLineProductId}`, token);
+      setRows(current => current.filter(row => Number(row.id) !== Number(selectedId)));
+      setTotal(current => Math.max(0, current - 1));
+      if (rows.length === 1 && page > 0) setPage(page - 1);
+      selectProduct(null, true);
+      setMessage(result.remoteDeleted ? "Product deleted from CSA Store and Local Line." : "Product deleted from CSA Store.");
+    } catch (error) {
+      setMessage(error.message);
+      if (error.status === 409) setDetailRefresh(value => value + 1);
+    } finally {
+      saveBusy.current = false;
+      setDeleting(false);
+      setLoading(false);
+    }
+  }
+
   function selectProduct(id, force = false, section = null) {
     if (!force && !canLeaveEditor()) return;
     if (!id && selectedId) setMarkupRefresh(value => value + 1);
@@ -359,7 +393,7 @@ function EnterpriseProductsSection({ token, roles = [], createdProductId }) {
           setRows(current=>current.map(item=>item.id===row.id?{...item,ffInventorySnapshot:snapshot,ffInventory:quantity,ffTrackInventory:snapshot?.trackInventory??item.ffTrackInventory,ffInventoryCheckedAt:new Date().toISOString(),ffInventoryError:null}:item));
           setMessage(`${row.name}: FF inventory confirmed in Local Line.`);
         }} /></td>
-        <td><PricingSyncStatus row={row} onReview={() => selectProduct(row.id, false, "editor-sync")} /></td>
+        <td><PricingSyncStatus row={row} onLocalLineSync={() => setListSyncProduct(row)} onReview={() => selectProduct(row.id, false, "editor-sync")} /></td>
       </tr>; })}</tbody></table></div>
     <div className="admin-actions enterprise-pricing-pagination">
       {summary?.localOnly && <span className="enterprise-pricing-footer-status">{summary.byStatus["local-preview"] || 0} products using local prices · {summary.byStatus.unresolved || 0} need pricing inputs · Review &amp; Publish compares channel prices</span>}
@@ -371,6 +405,12 @@ function EnterpriseProductsSection({ token, roles = [], createdProductId }) {
         <ProductPricingWarnings row={warningRow} token={token} onOpenSync={() => { const id = warningRow.id; setWarningRow(null); selectProduct(id, false, "editor-sync"); }} />
       </div>
     </div>}
+    {listSyncProduct && <ProductEditorDialog title={`Local Line sync · ${listSyncProduct.name}`} backLabel="Back to pricing"
+      compact showNeighbors={false} busy={listSyncBusy} onClose={() => setListSyncProduct(null)}>
+      <ProductPricingSync productId={listSyncProduct.id} token={token} roles={roles} fromPricingList onOpenSyncHistory={onOpenSyncHistory}
+        onRequestBusy={setListSyncBusy} onChanged={() => setMarkupRefresh(value => value + 1)}
+        onOpenEditor={() => { selectProduct(listSyncProduct.id, false, 'editor-sync'); setListSyncProduct(null); }} />
+    </ProductEditorDialog>}
     {selectedId && <ProductEditorDialog key={selectedId} name={detail?.product.name || rows.find(row => Number(row.id) === Number(selectedId))?.name}
       initialSection={editorSection}
       busy={loading || saleBusy || syncRequestBusy} dirty={editorDirty} message={message || detailError}
@@ -382,6 +422,11 @@ function EnterpriseProductsSection({ token, roles = [], createdProductId }) {
         ["editor-channels", "Channel prices"], ["editor-sync", "Sync"]]}
       footer={<><button type="button" className="button alt" disabled={loading || syncRequestBusy} onClick={() => selectProduct(null)}>Back</button>
         {canEdit && <button type="button" className="button alt" disabled={loading || saleBusy || syncRequestBusy || !detail || editorDirty} title={editorDirty ? "Save or discard changes before duplicating" : "Create a separate local copy"} onClick={duplicateProduct}>Duplicate product</button>}
+        {canDelete && detail && <button type="button" className="button alt product-editor-delete"
+          disabled={loading || saleBusy || syncRequestBusy || editorDirty || needsLocalLinePush}
+          aria-describedby={needsLocalLinePush ? "product-delete-permission" : undefined}
+          title={editorDirty ? "Save or discard changes before deleting" : undefined}
+          onClick={deleteProduct}>{deleting ? "Deleting…" : "Delete product"}</button>}
         {(canEdit || roles.some(role => ["admin", "inventory_admin", "pricing_admin", "local_pricelist_admin"].includes(role))) && <>
           <button type="button" className="button alt" disabled={loading || saleBusy || syncRequestBusy || !canSave} onClick={() => save(false)}>{loading ? "Saving…" : "Save"}</button>
           <button type="button" className="button" disabled={loading || saleBusy || syncRequestBusy || !canSave} onClick={() => save(true)}>Save and go back</button>
@@ -395,6 +440,7 @@ function EnterpriseProductsSection({ token, roles = [], createdProductId }) {
             vendorRequired: updates.vendorId ? false : value.product.vendorRequired } }));
           setRows(value => value.map(row => Number(row.id) === Number(selectedId) ? { ...row, ...updates } : row));
         }} />
+      {canDelete && needsLocalLinePush && <p id="product-delete-permission" className="small">Deleting this product requires Local Line Push.</p>}
       {depositProduct ? <>
         <p className="small">Fixed deposit amount, with no markup. Managed through the existing deposit workflow.</p>
         <ProductPackageFields detail={detail} canEdit={canEdit} loading={loading} packageNames={packageNames} onPackageNameChange={changePackageName} />
@@ -403,9 +449,11 @@ function EnterpriseProductsSection({ token, roles = [], createdProductId }) {
       <ProductPricingFields draft={draft} detail={detail} preview={preview} canEdit={canEdit} loading={loading} update={update}
         packageNames={packageNames} onPackageNameChange={changePackageName} />
       <section id="editor-sales" className="product-editor-section"><h3>Sales</h3>
-      {rows.find(row=>Number(row.id)===Number(selectedId)) && <EnterpriseSaleCell row={rows.find(row=>Number(row.id)===Number(selectedId))} token={token} canEdit={canEdit} onReview={()=>setMessage("Review the existing promotion in Review & Publish → Sales.")} onSaved={()=>{setMarkupRefresh(v=>v+1);setMessage("Sale saved locally. Publish it from Review & Publish → Sales.");}} />}
+      {selectedRow && <EnterpriseSaleCell row={selectedRow} token={token} canEdit={canEdit} onReview={()=>setMessage("Review the existing promotion in Review & Publish → Sales.")} onSaved={()=>{setMarkupRefresh(v=>v+1);setMessage("Sale saved locally. Publish it from Review & Publish → Sales.");}} />}
       {!detail.active && <p>Save regular pricing before planning a sale.</p>}
-      {canEdit && detail.active && <EnterprisePromotionEditor token={token} product={detail.product} packages={detail.packages} squareEnabled={detail.active.input.squareEnabled} onDirtyChange={setSaleDirty} onBusyChange={setSaleBusy} onSaved={() => setMessage("Sale proposal saved. Open Review & Publish for approval.")} />}
+      {canEdit && detail.active && <EnterprisePromotionEditor token={token} product={detail.product} packages={detail.packages} squareEnabled={detail.active.input.squareEnabled}
+        pendingSaleId={selectedRow?.saleStatus === 'pending' ? selectedRow.sale?.promotionId : null}
+        onDirtyChange={setSaleDirty} onBusyChange={setSaleBusy} onSaved={() => { setMarkupRefresh(value => value + 1); setMessage("Sale proposal saved. Open Review & Publish for approval."); }} />}
       </section>
       </>}
       <section id="editor-channels" className="product-editor-section"><h3>Channel prices</h3>
@@ -418,7 +466,11 @@ function EnterpriseProductsSection({ token, roles = [], createdProductId }) {
       </section>
       <section id="editor-sync" className="product-editor-section"><h3>Sync</h3>
         <ProductPricingSync key={`${selectedId}-${detail.latest?.id || 0}`} productId={selectedId} token={token} roles={roles}
-          dirty={editorDirty} onRequestBusy={setSyncRequestBusy} onChanged={() => setMarkupRefresh(value => value + 1)} />
+          dirty={editorDirty} onRequestBusy={setSyncRequestBusy} onChanged={() => setMarkupRefresh(value => value + 1)}
+          onOpenSyncHistory={onOpenSyncHistory && (conflict => { if (canLeaveEditor()) onOpenSyncHistory(conflict); })}
+          onLocalLineLink={id => setDetail(current => current && Number(current.product.id) === Number(selectedId) && id != null && Number(current.product.localLineProductId) !== id
+            ? { ...current, product: { ...current.product, localLineProductId: id } }
+            : current)} />
       </section>
     </fieldset>}
     </ProductEditorDialog>}

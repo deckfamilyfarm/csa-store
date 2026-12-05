@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "./ProductEditorDialog.css";
 
-export function ProductEditorDialog({ name, title, sections, children, footer, onClose, onPrevious, onNext, busy, dirty, message, initialSection, backLabel = 'Back to products', showNeighbors = true }) {
+export function ProductEditorDialog({ name, title, sections = [], children, footer, onClose, onPrevious, onNext, busy, dirty, message, initialSection, backLabel = 'Back to products', showNeighbors = true, compact = false }) {
   const dialog = useRef(null);
   const [active, setActive] = useState(initialSection || sections[0]?.[0]);
   const initialScrollDone = useRef(false);
@@ -25,7 +25,7 @@ export function ProductEditorDialog({ name, title, sections, children, footer, o
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, busy]);
-  return createPortal(<dialog ref={dialog} className="product-editor-dialog enterprise-pricing-page" aria-labelledby="product-editor-title"
+  return createPortal(<dialog ref={dialog} className={`product-editor-dialog enterprise-pricing-page${compact ? ' product-editor-compact' : ''}`} aria-labelledby="product-editor-title"
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
     <header className="product-editor-header">
       <div><button autoFocus type="button" className="product-editor-back" disabled={busy} onClick={onClose}>← {backLabel}</button>
@@ -34,13 +34,13 @@ export function ProductEditorDialog({ name, title, sections, children, footer, o
         <button className="button alt" type="button" disabled={busy || !onNext} onClick={onNext}>Next product →</button></div>}
     </header>
     <div className="product-editor-body">
-      <nav className="product-editor-nav" aria-label="Product sections">{sections.map(([id, label]) => <button key={id} type="button"
+      {sections.length > 0 && <nav className="product-editor-nav" aria-label="Product sections">{sections.map(([id, label]) => <button key={id} type="button"
         aria-current={active === id ? "location" : undefined} onClick={() => {
           setActive(id); dialog.current.querySelector(`#${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }}>{label}</button>)}</nav>
+        }}>{label}</button>)}</nav>}
       <div className="product-editor-content">{children}</div>
     </div>
-    <footer className="product-editor-footer"><span role="status">{message || (dirty ? "Unsaved changes" : "All changes saved")}</span>
-      <div className="product-editor-actions">{footer}</div></footer>
+    {(!compact || footer) && <footer className="product-editor-footer"><span role="status">{message || (dirty ? "Unsaved changes" : "All changes saved")}</span>
+      <div className="product-editor-actions">{footer}</div></footer>}
   </dialog>, document.body);
 }

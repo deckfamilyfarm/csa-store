@@ -173,7 +173,7 @@ export async function prepareSquareActions({ productIds = [], staged = {}, inclu
     };
   });
 }
-export async function prepareLocalLineAction(product, staged = {}, { onRefresh, enterpriseRevision = null, localLinePricesOnly = false } = {}) {
+export async function prepareLocalLineAction(product, staged = {}, { onRefresh, enterpriseRevision = null, localLinePricesOnly = false, allowLocalLineCreation = false } = {}) {
   if (process.env.LOCALLINE_TEST === "true" || process.env.LOCALLINE_UPDATE_PRICES === "false") throw new Error("Local Line publishing is disabled by server configuration.");
   const context = await loadLocalLineSyncContext(getDb(), product.id);
   if (enterpriseRevision) context.enterpriseRevisionId = enterpriseRevision.id;
@@ -184,7 +184,16 @@ export async function prepareLocalLineAction(product, staged = {}, { onRefresh, 
     if (attempts.some(row => parseJson(row.checkpoint_json)?.createAttempted)) throw new Error("A previous Local Line creation needs reconciliation. Check and link the created product before approving another creation.");
   }
   if (context.categoryName?.trim().toLowerCase() === "membership" || context.product.isDeleted) throw new Error("Membership and deleted products are excluded from product sync.");
-  if (localLinePricesOnly) context.localLineSale = await localLineSaleSnapshot(getPool(), product.id, context.packages);
+  const pricesOnlyUpdate = localLinePricesOnly && Boolean(context.remoteId);
+  if (localLinePricesOnly) {
+    if (!pricesOnlyUpdate && !allowLocalLineCreation) {
+      throw new Error("This product is not linked to Local Line. Use Create in Local Line, or link the existing listing in Product Sync.");
+    }
+    context.localLineSale = await localLineSaleSnapshot(getPool(), product.id, context.packages);
+    if (!pricesOnlyUpdate && context.localLineSale.discountBp > 0) {
+      throw new Error("Create this product with regular prices before publishing its Local Line sale. Review the saved sale first.");
+    }
+  }
   const next = enterpriseRevision ? structuredClone(context) : stageLocalLineContext(context, staged);
   if (localLinePricesOnly) next.localLineSale = context.localLineSale;
   if (enterpriseRevision) next.enterpriseRevisionId = enterpriseRevision.id;
@@ -194,7 +203,7 @@ export async function prepareLocalLineAction(product, staged = {}, { onRefresh, 
   const remote = context.remoteId ? await fetchLocalLineProduct(context.remoteId, token) : null;
   if (remote && context.packages.some(pkg=>!context.packageMeta.some(meta=>Number(meta.packageId)===Number(pkg.id)&&Number(meta.localLinePackageId)>0))) throw new Error('Every Local Line package needs an explicit mapping. Review package links before publishing.');
   // A pricing/image approval should not freeze visibility when no visibility change was reviewed.
-  const includeVisibility = !localLinePricesOnly && (!remote || Object.hasOwn(staged, "visible") || Boolean(remote.visible) !== Boolean(next.product.visible));
+  const includeVisibility = !pricesOnlyUpdate && (!remote || Object.hasOwn(staged, "visible") || Boolean(remote.visible) !== Boolean(next.product.visible));
   if (remote?.is_deleted) throw new Error("The Local Line product was deleted. Review its link first.");
   const basketEligibility = enterpriseRevision && remote ? validateProductBasketMappings(remote, context.product, context.vendor?.name) : null;
   if (remote) await onRefresh?.();
@@ -214,15 +223,15 @@ export async function prepareLocalLineAction(product, staged = {}, { onRefresh, 
     const fake = { packages: next.packages.map(pkg => ({ id: Number(pkg.id), price_list_entries: createPayload.product_price_list_entries.map(entry => ({ price_list: entry.price_list, product_price_list_entry: -entry.price_list, adjustment_type: 2 })) })) };
     payload = { ...buildLocalLinePricePayload({ ...next, packageMeta: [] }, fake, next.sale), visible:Boolean(next.product.visible) };
   }
-  if (localLinePricesOnly) payload = priceOnlyLocalLinePayload(payload, remote, context.localLineSale);
+  if (pricesOnlyUpdate) payload = priceOnlyLocalLinePayload(payload, remote, context.localLineSale);
   assertNoUnsafeLocalLineStock(payload);
   const [receipts] = await getPool().query("SELECT * FROM product_sync_image_receipts WHERE product_id = ?", [product.id]);
   const receipt = receipts[0];
-  const imageSources = localLinePricesOnly ? [] : next.imageUrls;
+  const imageSources = pricesOnlyUpdate ? [] : next.imageUrls;
   const imagesMatch = !imageSources.length || (receipt && same(parseJson(receipt.sources_json), imageSources) && same(parseJson(receipt.remote_json), imagesOf(remote)));
   const action = {
     direction: "outgoing", platform: "localline", kind: remote ? "update" : "create", productId: Number(product.id), productName: product.name,
-    vendorName: product.vendorName, staged, includeInventory, includeVisibility, ...(localLinePricesOnly ? { localLinePricesOnly: true } : {}), mapping: localLineMapping(context),
+    vendorName: product.vendorName, staged, includeInventory, includeVisibility, ...(pricesOnlyUpdate ? { localLinePricesOnly: true } : {}), mapping: localLineMapping(context),
     ...(enterpriseRevision ? { enterpriseRevisionId: enterpriseRevision.id, enterpriseCostPolicy: ENTERPRISE_LOCAL_LINE_COST_POLICY } : {}),
     localBefore: localLineInputs(context, includeInventory, includeVisibility), localAfter: localLineInputs(next, includeInventory, includeVisibility),
     payload, createPayload, imageSources: imagesMatch ? [] : imageSources,
@@ -270,7 +279,7 @@ export async function inspectAction(action, saveCheckpoint = async () => {}) {
   }
   const context = await loadLocalLineSyncContext(getDb(), action.productId);
   if (action.enterpriseRevisionId) context.enterpriseRevisionId = await enterpriseRevisionMarker(action.productId, action.enterpriseRevisionId);
-  if (action.localLinePricesOnly) context.localLineSale = await localLineSaleSnapshot(getPool(), action.productId, context.packages);
+  if (action.localBefore?.localLineSale) context.localLineSale = await localLineSaleSnapshot(getPool(), action.productId, context.packages);
   try {
     requireProductVendor(context.product, context.vendor);
     if (!localLineVendorId(action.payload)) throw new Error("This approval does not include a vendor. Run a new audit and approve the vendor before publishing.");

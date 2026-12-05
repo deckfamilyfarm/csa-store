@@ -1,7 +1,7 @@
 import { readProductSales, effectiveProductSale, applySaleOutput, salePrice } from "./enterpriseProductSales.js";
 import { isRetiredLocalLineList } from "./localLinePricingLists.js";
 import { readEnterpriseReviewChecks, readPricingPublicationAttempts } from "./enterprisePricingReview.js";
-import { ensureProductSyncSchema } from "./productSyncSchema.js";
+import { ensureProductSyncSchema, findProductSyncConflict } from "./productSyncSchema.js";
 import { getPool } from "../db.js";
 import { calculateEnterprisePricing, scaledInteger, roundRatio, DEFAULT_PRICING_SETTINGS } from "./enterprisePricingEngine.js";
 import { ensureEnterprisePricingSchema } from "./enterprisePricingSchema.js";
@@ -742,6 +742,12 @@ export async function getEnterprisePricingSync(productId) {
   let sale = null, syncBlocker = null;
   try { sale = await localLineSaleSnapshot(getPool(), Number(detail.product.id), revision?.output.packages || []); }
   catch (error) { syncBlocker = error.message; }
+  const [[ending]] = await getPool().query(`SELECT p.id, p.status, p.input_json AS inputJson
+    FROM enterprise_product_sales s JOIN enterprise_promotions p ON p.id=s.promotion_id
+    WHERE s.product_id=? AND s.discount_bp=0 AND p.status IN ('pending','approved','scheduled','partial')`, [detail.product.id]);
+  const endingInput = parse(ending?.inputJson);
+  const squareSaleEnd = endingInput?.endSale && endingInput.supersedes?.length && endingInput.channels.includes('square')
+    ? { id: Number(ending.id), status: ending.status, platforms: endingInput.channels } : null;
   const comparisonRevision = revision && sale ? { ...revision, output: { ...revision.output,
     packages: revision.output.packages.map(pkg => ({ ...pkg,
       localLineRegularCents: salePrice(pkg.localLineRegularCents, sale.discountBp) })) } } : revision;
@@ -752,8 +758,13 @@ export async function getEnterprisePricingSync(productId) {
     JOIN product_sync_audits au ON au.id=a.audit_id
     WHERE a.product_id=? AND JSON_UNQUOTE(JSON_EXTRACT(au.options_json,'$.publicationScope')) IN ('localline-prices-and-sales','enterprise-selected-prices')
     ORDER BY r.id DESC LIMIT 1`, [detail.product.id]);
+  const conflict = await findProductSyncConflict(getPool(), [detail.product.id]);
+  const activePricingReleaseId = conflict?.releaseId && conflict.releaseId === recent[0]?.id ? conflict.releaseId : null;
+  const blockingSync = activePricingReleaseId ? null : conflict;
   return { localOnly: process.env.CSA_LOCAL_ONLY === "true", revisionId: detail.latest?.id || null,
-    revisionStatus: detail.latest?.status || null, sale, syncBlocker, latestPricingReleaseId: recent[0]?.id || null, latestLocalLineReleaseId: recent[0]?.id || null,
+    productName: detail.product.name, localLineProductId: Number(detail.product.localLineProductId) || 0,
+    revisionStatus: detail.latest?.status || null, sale, syncBlocker, squareSaleEnd, blockingSync, activePricingReleaseId,
+    latestPricingReleaseId: recent[0]?.id || null, latestLocalLineReleaseId: recent[0]?.id || null,
     latestPricingReleasePlatforms: parse(recent[0]?.optionsJson)?.platforms || [],
     input: revision?.input || null, output: revision?.output || null, previous,
     comparison: comparisonRevision ? compareLocalChannelPrices(comparisonRevision, record) : [],

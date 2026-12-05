@@ -47,6 +47,9 @@ export async function localLineSaleSnapshot(db, productId, packages) {
   const ids = new Set(packages.map(p => Number(p.packageId ?? p.id)));
   const related = rows.map(r => ({ ...r, input: typeof r.input_json === 'string' ? JSON.parse(r.input_json) : r.input_json }))
     .filter(r => r.input.packageIds.some(id => ids.has(Number(id))));
+  if (related.some(r => r.input.vendorSaleCosts)) {
+    throw new Error('This product has a sale with a temporary vendor Cost. Manage it in Review & Publish → Sales.');
+  }
   if (related.some(r => r.status !== 'pending' || Number(r.id) !== Number(state?.promotion_id)
     || r.input.endAt || Date.parse(r.input.startAt) > Date.now() || r.input.supersedes?.length
     || r.input.packageIds.length !== ids.size || !r.input.packageIds.every(id => ids.has(Number(id))))) {
@@ -59,6 +62,7 @@ export async function localLineSaleSnapshot(db, productId, packages) {
     promotionInput: promotion?.input || null };
 }
 export function priceOnlyLocalLinePayload(regularPayload, remote, sale, listIds = activeLocalLinePriceListIds()) {
+  if (!Array.isArray(remote?.packages)) throw new Error('Review the Local Line product and its package mappings before publishing prices.');
   // Reuse the sale builder for regular and discounted prices. It preserves live
   // list limits. Names are taken from the channel; no catalog/inventory edits.
   const selected = regularPayload.packages.map(p => {

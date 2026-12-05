@@ -4537,7 +4537,8 @@ export function AdminPanel({ onCatalogRefresh, onSiteContentRefresh, sessionTarg
           )}
 
           {activeSection === "enterprisePricing" && canAccessAdminSection(currentAdminRoles, "enterprisePricing") && (
-            <EnterprisePricingSection token={token} roles={currentAdminRoles} />
+            <EnterprisePricingSection token={token} roles={currentAdminRoles}
+              onOpenSyncHistory={canManageProductSync ? conflict => openProductSync({ history: true, releaseId: conflict.releaseId, batchId: conflict.batchId }) : undefined} />
           )}
 
 

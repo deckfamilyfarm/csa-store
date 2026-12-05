@@ -5,7 +5,7 @@ import { ProductSquareSetup } from './ProductSquareSetup.jsx';
 import { squareSetupReady } from './productSquareSetupFlow.js';
 import "./EnterpriseReviewSection.css";
 
-export function ProductPricingSync({ productId, token, roles, dirty, onChanged, onRequestBusy }) {
+export function ProductPricingSync({ productId, token, roles, dirty, onChanged, onRequestBusy, onLocalLineLink, fromPricingList = false, onOpenEditor, onOpenSyncHistory }) {
   const [data, setData] = useState(null), [error, setError] = useState("");
   const [request, setRequest] = useState(""), [release, setRelease] = useState(null);
   const [connectionError, setConnectionError] = useState(""), [lastContact, setLastContact] = useState(null);
@@ -13,9 +13,15 @@ export function ProductPricingSync({ productId, token, roles, dirty, onChanged, 
   const [job, setJob] = useState(null);
   const [squareSetup, setSquareSetup] = useState(null), [squareBusy, setSquareBusy] = useState(false);
   const [setupRefresh, setSetupRefresh] = useState(0);
+  const [statusRefresh, setStatusRefresh] = useState(0);
   const [selectedPlatforms, setSelectedPlatforms] = useState(['localline']);
-  const mounted = useRef(false), callbacks = useRef({ onChanged, onRequestBusy });
-  callbacks.current = { onChanged, onRequestBusy };
+  const startFromList = useRef(fromPricingList);
+  const mounted = useRef(false), callbacks = useRef({ onChanged, onRequestBusy, onLocalLineLink });
+  callbacks.current = { onChanged, onRequestBusy, onLocalLineLink };
+  function updateData(result) {
+    setData(result);
+    callbacks.current.onLocalLineLink?.(result.localLineProductId);
+  }
   const storageKey = `product-localline-sync:${productId}`;
   const saveJob = value => {
     setJob(value);
@@ -29,15 +35,19 @@ export function ProductPricingSync({ productId, token, roles, dirty, onChanged, 
   useEffect(() => {
     mounted.current = true;
     let cancelled = false;
+    setLoading(true);
+    setRelease(null);
+    setError('');
     (async () => {
       try {
         const result = await get(`enterprise-pricing/products/${productId}/sync`);
         if (cancelled) return;
-        setData(result);
+        updateData(result);
         let saved;
         try { saved = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch { saved = null; }
         setJob(saved);
-        const releaseId = saved?.releaseId || (!saved && (result.latestPricingReleaseId || result.latestLocalLineReleaseId));
+        if (result.blockingSync) return;
+        const releaseId = result.activePricingReleaseId || saved?.releaseId || (!saved && (result.latestPricingReleaseId || result.latestLocalLineReleaseId));
         if (releaseId) {
           // Retain this receipt even if the progress connection fails. A retry
           // must recover the existing update before starting another one.
@@ -52,7 +62,7 @@ export function ProductPricingSync({ productId, token, roles, dirty, onChanged, 
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; mounted.current = false; callbacks.current.onRequestBusy?.(false); };
-  }, [productId, token]);
+  }, [productId, token, statusRefresh]);
   const running = publicationRunning(release);
   useEffect(() => {
     if (!running) return;
@@ -61,15 +71,18 @@ export function ProductPricingSync({ productId, token, roles, dirty, onChanged, 
       try {
         const next = await get(`product-sync/releases/${release.id}/progress`);
         if (cancelled) return;
-        setRelease(next); setConnectionError("");
+        setConnectionError("");
         if (!publicationRunning(next)) {
+          const updated = await get(`enterprise-pricing/products/${productId}/sync`);
+          if (cancelled) return;
+          updateData(updated);
           if (next.status === 'completed') saveJob(null);
           callbacks.current.onChanged?.();
-          const updated = await get(`enterprise-pricing/products/${productId}/sync`);
-          if (!cancelled) setData(updated);
-          if (!cancelled) setSetupRefresh(value => value + 1);
+          setSetupRefresh(value => value + 1);
+          setRelease(next);
           return;
         }
+        setRelease(next);
       } catch (e) { if (!cancelled) setConnectionError(e.message); }
       if (!cancelled) timer = setTimeout(poll, 1500);
     };
@@ -94,7 +107,8 @@ export function ProductPricingSync({ productId, token, roles, dirty, onChanged, 
     try {
       // Refresh local state before approving; the server freezes and revalidates it.
       const current = await get(`enterprise-pricing/products/${productId}/sync`);
-      setData(current);
+      updateData(current);
+      if (current.blockingSync) return;
       let next;
       if (release && ['failed','partial','held'].includes(release.status) && !samePlatforms(platforms,releasePlatforms(release)))
         throw new Error(`Resolve or retry the previous ${channelNames(releasePlatforms(release))} sync first.`);
@@ -113,34 +127,72 @@ export function ProductPricingSync({ productId, token, roles, dirty, onChanged, 
           next = await post(`product-sync/releases/${release.id}/retry`, { background: true });
         }
       } else {
+        const allowLocalLineCreation = !job && platforms.includes('localline') && current.localLineProductId === 0;
+        if (allowLocalLineCreation && !window.confirm(`Create “${current.productName}” in Local Line using its saved details, regular prices and Full Farm visibility? If the listing already exists, link it in Product Sync first.`)) return;
         setRelease(null);
-        next = await syncProductChannels({ platforms, productId, data: current, resume: job, get, post, saveJob, progress: setRequest });
+        next = await syncProductChannels({ platforms, productId, data: current, resume: job, get, post, saveJob, progress: setRequest, allowLocalLineCreation });
       }
       if (!mounted.current) return;
       setRelease(next);
-      if (next.status === 'completed') { saveJob(null); callbacks.current.onChanged?.(); }
+      if (next.status === 'completed') {
+        saveJob(null);
+        callbacks.current.onChanged?.();
+        const updated = await get(`enterprise-pricing/products/${productId}/sync`);
+        if (mounted.current) updateData(updated);
+      }
       setSetupRefresh(value => value + 1);
-    } catch (e) { if (mounted.current) { setError(e.message); callbacks.current.onChanged?.(); } }
+    } catch (e) {
+      if (mounted.current) {
+        if (e.syncConflict) setData(current => ({ ...current, blockingSync: e.syncConflict }));
+        else setError(e.message);
+        callbacks.current.onChanged?.();
+      }
+    }
     finally { if (mounted.current) { setRequest(""); callbacks.current.onRequestBusy?.(false); } }
   }
+  useEffect(() => {
+    if (!startFromList.current || loading) return;
+    startFromList.current = false;
+    if (data && !data.localOnly && !data.blockingSync && !error && !job && (!release || ['completed', 'cancelled'].includes(release.status))) {
+      void sync(['localline']);
+    }
+  }, [loading, data, error, job, release, sync]);
   async function squareChanged() {
     const updated = await get(`enterprise-pricing/products/${productId}/sync`);
-    if (mounted.current) { setData(updated); setError(''); callbacks.current.onChanged?.(); }
+    if (mounted.current) { updateData(updated); setError(''); callbacks.current.onChanged?.(); }
   }
   const active = !!request || running || squareBusy;
+  const showSquare = !fromPricingList && data?.input?.squareEnabled;
+  const pendingOtherChannels = fromPricingList && !running && job?.platforms?.includes('square');
+  const saleEndButton = showSquare && data.squareSaleEnd
+    ? (data.squareSaleEnd.platforms.includes('localline') ? 'Sync Both' : 'Sync Square') : null;
+  const conflict = data?.blockingSync;
+  if (conflict && !loading) {
+    const label = conflict.releaseId ? `Release #${conflict.releaseId}` : `Legacy batch #${conflict.batchId}`;
+    return <div className="product-pricing-sync">
+      <p role="status"><strong>{label} is {conflict.status}.</strong> Finish the existing release before syncing this product again.</p>
+      <p className="small">{conflict.name}{conflict.message && ` · ${conflict.message}`}</p>
+      <div className="admin-actions">
+        {onOpenSyncHistory && <button type="button" className="button" onClick={() => onOpenSyncHistory(conflict)}>Open in Product Sync</button>}
+        <button type="button" className="button alt" onClick={() => setStatusRefresh(value => value + 1)}>Refresh sync status</button>
+      </div>
+    </div>;
+  }
   return <div className="product-pricing-sync">
-    <div className="product-localline-setup"><h4>Local Line</h4>
-      <p>{data?.syncBlocker || 'Sync checks and publishes this product’s saved Local Line prices and sale.'}</p>
+    <div className="product-localline-setup">{!fromPricingList && <h4>Local Line</h4>}
+      <p>{(saleEndButton && `${saleEndButton} will turn off the saved sale before updating prices.`) || data?.syncBlocker || (data?.localLineProductId === 0
+        ? 'Create a Local Line listing using the saved product details, packages, regular prices and Full Farm visibility.'
+        : 'Sync checks and publishes this product’s saved Local Line prices and sale.')}</p>
     </div>
-    {data?.input?.squareEnabled && <ProductSquareSetup productId={productId} token={token} roles={roles} data={data} dirty={dirty}
+    {showSquare && <ProductSquareSetup productId={productId} token={token} roles={roles} data={data} dirty={dirty}
       busy={!!request || running} refreshVersion={setupRefresh} onSetup={setSquareSetup}
       onBusy={value => { setSquareBusy(value); callbacks.current.onRequestBusy?.(value); }} onChanged={squareChanged} />}
-    {data && !data.input?.squareEnabled && <p>Square is disabled for this product. Enable Square in Pricing and save to set up its links here.</p>}
-    {data?.input?.squareEnabled && <p className="small">Sync Square also updates the saved primary photo at every location where the item is available, including its primary Square Online image. Other Square photos are kept. Products without a saved photo keep their current icon.</p>}
+    {!fromPricingList && data && !showSquare && <p>Square is disabled for this product. Enable Square in Pricing and save to set up its links here.</p>}
+    {showSquare && <p className="small">Sync Square also updates the saved primary photo at every location where the item is available, including its primary Square Online image. Other Square photos are kept. Products without a saved photo keep their current icon.</p>}
     <div className="admin-actions product-sync-actions">
       {[
-        {label:'Sync Local Line',platforms:['localline']},
-        ...(data?.input?.squareEnabled ? [{label:'Sync Square',platforms:['square']},{label:'Sync Both',platforms:['localline','square']}] : [])
+        {label:data?.localLineProductId === 0 ? 'Create in Local Line' : 'Sync Local Line',platforms:['localline']},
+        ...(showSquare ? [{label:'Sync Square',platforms:['square']},{label:'Sync Both',platforms:['localline','square']}] : [])
       ].map(choice => <button key={choice.label} type="button" className="button" onClick={() => sync(choice.platforms)}
         disabled={loading || active || dirty || data?.localOnly || !data || !canSyncPlatforms(roles,choice.platforms)
           || Boolean(choice.platforms.includes('square') && !job && !squareSetupReady(squareSetup))
@@ -149,9 +201,11 @@ export function ProductPricingSync({ productId, token, roles, dirty, onChanged, 
       </button>)}
       {data?.sale?.discountBp > 0 && <span>{data.sale.discountBp / 100}% Local Line sale</span>}
     </div>
+    {pendingOtherChannels && <p>Open product Sync to resume the saved {channelNames(job.platforms)} update.{' '}
+      <button type="button" className="button alt" onClick={onOpenEditor}>Open product Sync</button></p>}
     {loading && <p role="status">Loading sync status…</p>}
     {dirty && <p>Save your changes before syncing.</p>}
-    {!canSyncPlatforms(roles,['localline']) && !canSyncPlatforms(roles,['square']) && <p>A Pricing Publisher with the selected channel’s Push permission can sync this product.</p>}
+    {!canSyncPlatforms(roles,['localline']) && (!showSquare || !canSyncPlatforms(roles,['square'])) && <p>A Pricing Publisher with the selected channel’s Push permission can sync this product.</p>}
     {data?.localOnly && <p>Local test mode: remote updates are disabled.</p>}
     {(request || release) && <div className="product-connection-progress">
       <strong role="status" aria-live="polite">{request || publicationMessage(release)}</strong>

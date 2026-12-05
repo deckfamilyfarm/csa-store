@@ -19,7 +19,7 @@ test("persisted audits, pagination, mixed releases, retries, drift, and legacy c
   const pool = getPool();
   pool.pool.config.connectionConfig.socketPath = socket;
   t.after(() => pool.end());
-  for (const table of [schema.products, schema.packages, schema.vendors, schema.categories, schema.productPricingProfiles, schema.productSales, schema.productTags, schema.productImages, schema.productMedia, schema.localLineProductMeta, schema.localLinePackageMeta, schema.users]) {
+  for (const table of [schema.products, schema.packages, schema.vendors, schema.categories, schema.productPricingProfiles, schema.productSales, schema.productTags, schema.productImages, schema.productMedia, schema.localLineProductMeta, schema.localLinePackageMeta, schema.users, schema.productPriceListMemberships, schema.packagePriceListMemberships, schema.reviews]) {
     const config = getTableConfig(table);
     const columns = config.columns.map(col => `\`${col.name}\` ${col.getSQLType()}${col.notNull ? " NOT NULL" : ""}${col.autoIncrement ? " AUTO_INCREMENT" : ""}${col.primary ? " PRIMARY KEY" : ""}${col.default !== undefined && (typeof col.default !== "object" || col.default === null) ? ` DEFAULT ${pool.escape(col.default)}` : ""}`);
     for (const index of config.indexes.filter(index => index.config.unique)) columns.push(`UNIQUE KEY \`${index.config.name}\` (${index.config.columns.map(col => `\`${col.name}\``).join(",")})`);
@@ -37,6 +37,7 @@ test("persisted audits, pagination, mixed releases, retries, drift, and legacy c
   const requests = [];
   const remoteVendors = [{ id: 101, name: "Deck Family Farm" }, { id: 102, name: "Creamy Cow, LLC" }, { id: 103, name: "Hyland Meats" }, { id: 104, name: "Other Farm" }];
   let failSquare = false, loseCreateResponse = false, failCreateReads = 0, pausePublication = null, dropVendor = false, loseInventoryResponseFor = null, sellAfterInventoryPatchFor = null, inventoryProbe = null, pauseInventoryRead = null;
+  let failedDeleteRead = null;
   t.mock.method(globalThis, "fetch", async (url, options = {}) => {
     const parsed = new URL(url); assert.ok(["localline.test", "square.test"].includes(parsed.hostname), `Unexpected external request: ${parsed.hostname}`);
     const method = options.method || "GET"; const body = options.body ? JSON.parse(options.body) : null;
@@ -57,7 +58,13 @@ test("persisted audits, pagination, mixed releases, retries, drift, and legacy c
     const productMatch = parsed.pathname.match(/\/products\/(\d+)\//);
     if (productMatch) {
       const id = Number(productMatch[1]); const remote = remoteProducts.get(id);
+      if (method === "GET" && id === failedDeleteRead && !remote) throw new Error("Cannot verify the deletion yet");
       if (!remote) return json({ error: "missing" }, 404);
+      if (method === "DELETE") {
+        remoteProducts.delete(id);
+        if (id === failedDeleteRead) throw new Error("Lost deletion response");
+        return new Response(null, { status: 204 });
+      }
       if(method==='GET' && pauseInventoryRead?.id===id){const pause=pauseInventoryRead;pauseInventoryRead=null;const snapshot=structuredClone(remote);pause.entered();await pause.wait;return json(snapshot);}
       if(method==='GET' && inventoryProbe?.ids.has(id)){const probe=inventoryProbe;probe.active++;probe.max=Math.max(probe.max,probe.active);await new Promise(resolve=>setTimeout(resolve,40));probe.active--;}
       if (method === "GET" && id > 99000 && failCreateReads > 0) { failCreateReads -= 1; throw new Error("Interrupted after confirmed creation"); }
@@ -126,6 +133,14 @@ test("persisted audits, pagination, mixed releases, retries, drift, and legacy c
   await assert.rejects(service.createProductSyncRelease({ auditId: first.audit.id, actionIds: first.rows.map(row => row.id) }, { adminRoles: ["square_push"] }), /Push permission/);
   await assert.rejects(service.createProductSyncRelease({ auditId: first.audit.id, actionIds: [99999] }, user), /belong/);
   const created = await service.createProductSyncRelease({ auditId: first.audit.id, actionIds: first.rows.map(row => row.id), name: "Both platforms" }, user);
+  const duplicate = await audit([1], [], { platforms: ['localline'] });
+  await assert.rejects(service.createProductSyncRelease({ auditId: duplicate.audit.id, actionIds: duplicate.rows.map(row => row.id) }, user), error => {
+    assert.equal(error.status, 409);
+    assert.equal(error.syncConflict.releaseId, created.id);
+    assert.equal(error.syncConflict.status, 'scheduled');
+    assert.match(error.message, new RegExp('release #' + created.id));
+    return true;
+  });
   assert.equal((await service.listProductSyncActions(first.audit.id, {status:"changed"})).productCount, 0, "Approved changes leave the awaiting-approval view");
   assert.equal((await service.listProductSyncActions(first.audit.id, {status:"all"})).productCount, 1, "All results preserve released products");
   assert.ok((await service.getProductSyncAudit(first.audit.id)).overview.every(row => row.changedProducts===0));
@@ -564,12 +579,45 @@ test("persisted audits, pagination, mixed releases, retries, drift, and legacy c
 
   // Exercise actual save handlers against the isolated database, bypassing only HTTP/auth middleware.
   const { default: adminRouter } = await import("../routes/admin.js");
-  async function saveRoute(method, path, params, body) {
+  async function saveRoute(method, path, params, body, admin = user) {
     const handler = adminRouter.stack.find(layer => layer.route?.path === path && layer.route.methods[method]).route.stack.at(-1).handle;
     const response = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(data) { this.body = data; return this; } };
-    await handler({ params, body, query: method === 'get' ? body || {} : {}, admin: user }, response);
+    await handler({ params, body, query: ['get', 'delete'].includes(method) ? body || {} : {}, admin }, response);
     return response;
   }
+  await t.test("deletion verifies the confirmed destination and preserves local rows after an uncertain outcome", async () => {
+    const localId = 501, linkedId = 502, remoteId = 1502;
+    await product(localId, false);
+    await product(linkedId);
+    const requestDelete = (id, expected, admin) => saveRoute("delete", "/products/:id", { id }, { expectedLocalLineProductId: String(expected) }, admin);
+    const editor = { userId: 1, adminRoles: ["inventory_admin"] };
+    const firstRequest = requests.length;
+    const localOnly = await requestDelete(localId, 0, editor);
+    assert.equal(localOnly.statusCode, 200, JSON.stringify(localOnly.body));
+    assert.equal(localOnly.body.remoteDeleted, false);
+    assert.equal((await requestDelete(linkedId, 0)).statusCode, 409);
+    assert.equal((await requestDelete(linkedId, remoteId, editor)).statusCode, 403);
+    assert.equal(requests.length, firstRequest);
+
+    await pool.query("CREATE TABLE test_product_reference (product_id INT NOT NULL, FOREIGN KEY (product_id) REFERENCES products(id)) ENGINE=InnoDB");
+    await pool.query("INSERT INTO test_product_reference VALUES (?)", [linkedId]);
+    assert.equal((await requestDelete(linkedId, remoteId)).statusCode, 400);
+    assert.equal(requests.length, firstRequest, "Failed local cleanup cannot delete the remote listing");
+    await pool.query("DROP TABLE test_product_reference");
+
+    failedDeleteRead = remoteId;
+    const uncertain = await requestDelete(linkedId, remoteId);
+    assert.equal(uncertain.statusCode, 400);
+    assert.match(uncertain.body.error, /Could not confirm the Local Line deletion/);
+    assert.deepEqual((await pool.query("SELECT id FROM products WHERE id IN (?,?)", [localId, linkedId]))[0], [{ id: linkedId }]);
+    assert.deepEqual((await pool.query("SELECT id FROM packages WHERE product_id=?", [linkedId]))[0], [{ id: linkedId * 10 }]);
+    failedDeleteRead = null;
+    const recovered = await requestDelete(linkedId, remoteId);
+    assert.equal(recovered.statusCode, 200, JSON.stringify(recovered.body));
+    assert.equal(recovered.body.remoteDeleted, true);
+    assert.equal((await pool.query("SELECT id FROM products WHERE id=?", [linkedId]))[0].length, 0);
+    assert.equal(requests.slice(firstRequest).filter(request => request.method === "DELETE").length, 1);
+  });
   const farmSaved = await saveRoute('put', '/products/:id/farm-stock', { id: 142 }, { stockOnFarm: false });
   assert.equal(farmSaved.statusCode, 200);
   assert.equal(farmSaved.body.stockOnFarm, false);

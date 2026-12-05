@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { adminGet, adminPost } from "../adminApi.js";
 import { ProductSyncDestination } from "./ProductSyncDestination.jsx";
 import { ReleaseProgress } from "./ProductSyncReview.jsx";
@@ -18,6 +18,9 @@ export function AdminProductSyncSection({ token, roles = [], handoff = null, onA
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [progressError, setProgressError] = useState("");
+  const focusedRelease = useRef(null);
+  const releaseId = handoff?.releaseId;
+  const batchId = handoff?.batchId;
   const activeIds = trackedReleases.filter(isReleaseActive).map(release => release.id).join(",");
   const refresh = () => setReload(value => value + 1);
   useEffect(() => { setIncoming(Boolean(handoff?.incoming)); if (handoff?.history) setHistoryOpen(true); }, [handoff?.incoming, handoff?.history]);
@@ -34,11 +37,15 @@ export function AdminProductSyncSection({ token, roles = [], handoff = null, onA
   useEffect(() => {
     if (!historyOpen) return;
     let live = true;
-    adminGet("product-sync/releases", token).then(result => {
-      if (live) setHistory([...(result.releases || []), ...(result.legacy || []).map(row => ({ ...row, legacy: true }))].sort((a, b) => Date.parse(b.scheduledAt) - Date.parse(a.scheduledAt) || b.id - a.id));
+    adminGet("product-sync/releases", token).then(async result => {
+      const releases = [...(result.releases || [])];
+      if (releaseId && !releases.some(row => Number(row.id) === Number(releaseId))) {
+        releases.push(await adminGet(`product-sync/releases/${releaseId}/progress`, token));
+      }
+      if (live) setHistory([...releases, ...(result.legacy || []).map(row => ({ ...row, legacy: true }))].sort((a, b) => Date.parse(b.scheduledAt) - Date.parse(a.scheduledAt) || b.id - a.id));
     }).catch(err => live && setError(err.message));
     return () => { live = false; };
-  }, [token, historyOpen, reload]);
+  }, [token, historyOpen, reload, releaseId]);
   useEffect(() => {
     if (!activeIds) return;
     let live = true, timer;
@@ -88,11 +95,19 @@ export function AdminProductSyncSection({ token, roles = [], handoff = null, onA
         const actions = release.actions || [];
         const unfinished = actions.filter(action => !["completed", "cancelled"].includes(action.status));
         const canRun = release.legacy ? has("localline_push") : (!release.isScheduled || has("pricing_admin")) && unfinished.every(action => has(`${action.platform}_push`));
-        return <div className="sync-release" key={`${release.legacy ? "legacy" : "shared"}-${release.id}`}><header><strong>{release.name}</strong><span className={`sync-status ${release.status}`}>{release.status}</span></header>
+        const key = `${release.legacy ? "legacy" : "shared"}-${release.id}`;
+        const target = Number(release.legacy ? batchId : releaseId) === Number(release.id);
+        const waiting = release.status === "scheduled" || (!release.legacy && release.status === "queued");
+        return <div className="sync-release" key={key} ref={target ? element => {
+          if (element && focusedRelease.current !== key) {
+            focusedRelease.current = key;
+            element.scrollIntoView({ block: "nearest" });
+          }
+        } : undefined}><header><strong>{release.name}{target && ` · #${release.id}`}</strong><span className={`sync-status ${release.status}`}>{release.status}</span></header>
           <p className="small">{pacificDateTime(release.scheduledAt)}{release.legacy ? " · Legacy Local Line release" : ` · ${[...new Set(actions.map(action => PLATFORM_NAMES[action.platform]))].join(" + ")}`}</p>
           {release.legacy ? <p className="small">{release.itemCount} products · {release.remoteAppliedCount} completed · {release.failedCount} failed. Adding Square requires a new audit.</p> : <div className="sync-platform-results">{["localline", "square"].map(platform => { const subset = actions.filter(action => action.platform === platform); return subset.length ? <span key={platform}>{PLATFORM_NAMES[platform]}: {subset.filter(action => action.status === "completed").length}/{subset.length} completed · {subset.filter(action => action.status === "held").length} held · {subset.filter(action => action.status === "failed").length} failed</span> : null; })}</div>}
           <details><summary>Product results</summary>{release.legacy ? (release.items || []).map(item => <p key={item.id}>{item.productName}: {item.status} {item.errorMessage}</p>) : actions.map(action => <div key={action.id} className="sync-release-result"><strong>{action.productName}</strong> · {PLATFORM_NAMES[action.platform]} {action.packageName} · {action.status}<p className="small">{action.message}{action.checkpoint?.remoteId ? ` · Local Line #${action.checkpoint.remoteId}` : ""}</p></div>)}</details>
-          <div className="admin-actions">{release.status === "scheduled" && <>{has("pricing_admin") && <button disabled={!!busy} onClick={() => releaseAction(release, "cancel")}>Cancel</button>}{canRun && <button disabled={!!busy} onClick={() => releaseAction(release, "run-now")}>Run now</button>}</>}
+          <div className="admin-actions">{waiting && <>{has("pricing_admin") && !release.startedAt && <button disabled={!!busy} onClick={() => releaseAction(release, "cancel")}>Cancel</button>}{canRun && <button disabled={!!busy} onClick={() => releaseAction(release, "run-now")}>Run now</button>}</>}
             {canRun && (release.legacy || unfinished.some(action => action.status !== "held")) && ["failed", "partial", "running"].includes(release.status) && <button disabled={!!busy} onClick={() => releaseAction(release, "retry")}>Retry unfinished</button>}
             {!release.legacy && canRun && ["failed", "partial", "held"].includes(release.status) && unfinished.length > 0 && <button disabled={!!busy} onClick={() => releaseAction(release, "review")}>Review again</button>}
           </div>

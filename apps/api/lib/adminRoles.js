@@ -112,6 +112,7 @@ export const ADMIN_ROLE_DEFINITIONS = [
 ];
 
 export const ADMIN_ROLE_KEYS = ADMIN_ROLE_DEFINITIONS.map((role) => role.key);
+export const PRODUCT_DELETE_ROLES = ["inventory_admin", "pricing_admin", "membership_admin", "local_pricelist_admin"];
 
 export function normalizeAdminRoleKey(value) {
   return String(value || "").trim().toLowerCase();
