@@ -67,13 +67,31 @@ export function cleanNewsletterEmail(html) {
   return ($('body').html() || '').replace(templateToken, '');
 }
 
+export function removeEmptyNewsletterLists($) {
+  const visibleText = /[^\s\u200B\uFEFF]/u;
+  let removed = 0;
+  for (const list of $('ul, ol').toArray().reverse()) {
+    for (const item of $(list).children('li').toArray()) {
+      if (visibleText.test($(item).text()) || $(item).find('img[src], hr').length) continue;
+      $(item).remove();
+      removed++;
+    }
+    if (!$(list).children().length && !visibleText.test($(list).text())) {
+      $(list).remove();
+      removed++;
+    }
+  }
+  return removed;
+}
+
 export function sanitizeNewsletterBody(html) {
-  return sanitizeHtml(html, {
+  const sanitized = sanitizeHtml(html, {
     allowedTags: bodyTags,
     allowedAttributes: {
       a: ['href', 'rel'], img: ['src', 'alt', 'loading', 'decoding'], ol: ['start'],
       '*': ['style'], th: ['colspan', 'rowspan', 'scope'], td: ['colspan', 'rowspan']
     },
+    allowedClasses: { div: ['newsletter-gallery'] },
     allowedStyles: {
       '*': {
         'text-align': [/^(left|right|center|justify)$/],
@@ -101,6 +119,9 @@ export function sanitizeNewsletterBody(html) {
     },
     exclusiveFilter: frame => frame.tag === 'img' && !frame.attribs.src
   }).trim();
+  if (!/<(?:ul|ol)\b/i.test(sanitized)) return sanitized;
+  const $ = load(sanitized, {}, false);
+  return removeEmptyNewsletterLists($) ? $.html().trim() : sanitized;
 }
 
 export function newsletterBodyText(html) {

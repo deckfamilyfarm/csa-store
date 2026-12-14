@@ -5,10 +5,14 @@ export function newsletterBase(location = window.location) {
   return location.hostname === 'newsletter.deckfamilyfarm.com' ? '' : '/newsletter';
 }
 
+export function newsletterHomeUrl(location = window.location) {
+  return `${newsletterBase(location)}/`;
+}
+
 export function newsletterUrl(kind, slug, location = window.location) {
   const base = newsletterBase(location);
   if (kind === 'blog') return `${base}${slug ? `/post/${encodeURIComponent(slug)}` : '/blog'}`;
-  return `${base}${slug ? `/archive/${encodeURIComponent(slug)}` : '/'}`;
+  return `${base}/archive${slug ? `/${encodeURIComponent(slug)}` : ''}`;
 }
 
 const formatter = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'America/Los_Angeles' });
@@ -18,9 +22,8 @@ export function newsletterDate(value) {
   return Number.isNaN(date.valueOf()) ? '' : formatter.format(date);
 }
 
-export async function fetchNewsletter(kind, slug, query, signal) {
-  const path = slug ? `/${encodeURIComponent(slug)}` : '';
-  const response = await fetch(`${api}/newsletter/entries/${kind}${path}${query || ''}`, { signal });
+async function requestNewsletter(path, signal) {
+  const response = await fetch(`${api}/newsletter/${path}`, { signal });
   const data = await response.json();
   if (!response.ok) {
     const error = new Error(data.error || 'The newsletter could not be loaded.');
@@ -28,6 +31,15 @@ export async function fetchNewsletter(kind, slug, query, signal) {
     throw error;
   }
   return data;
+}
+
+export function fetchNewsletter(kind, slug, query, signal) {
+  const path = slug ? `/${encodeURIComponent(slug)}` : '';
+  return requestNewsletter(`entries/${kind}${path}${query || ''}`, signal);
+}
+
+export function fetchLatestNewsletter(signal) {
+  return requestNewsletter('latest-issue', signal);
 }
 
 export function publicNewsletterImage(src) {

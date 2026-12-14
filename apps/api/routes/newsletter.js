@@ -4,7 +4,7 @@ import { getPool } from '../db.js';
 import { requireAdminPermission } from '../middleware/auth.js';
 import { maxNewsletterImageBytes, NewsletterError } from '../lib/newsletterContent.js';
 import {
-  getEditorNewsletter, getPublishedNewsletter, listEditorNewsletter, listPublishedNewsletter,
+  getEditorNewsletter, getLatestPublishedIssue, getPublishedNewsletter, listEditorNewsletter, listPublishedNewsletter,
   publishEditorNewsletter, readNewsletterImage, saveEditorNewsletter, storeNewsletterImage
 } from '../lib/newsletterStore.js';
 
@@ -39,6 +39,10 @@ export function createNewsletterRouters(poolForRequest = getPool) {
   }
 
   publicRouter.get('/images/:id', image(false));
+  publicRouter.get('/latest-issue', handler(async (pool, _req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ entry: await getLatestPublishedIssue(pool) });
+  }));
   publicRouter.get('/entries/:kind', handler(async (pool, req, res) => {
     res.json(await listPublishedNewsletter(pool, { kind: req.params.kind, topic: req.query.topic, page: req.query.page }));
   }));

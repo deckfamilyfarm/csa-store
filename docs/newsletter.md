@@ -2,7 +2,7 @@
 
 ## Local review
 
-Use the isolated CSA Store database and the existing local development server. The archive is at [localhost:5176/newsletter](http://127.0.0.1:5176/newsletter/), and the blog is at [localhost:5176/newsletter/blog](http://127.0.0.1:5176/newsletter/blog). Sign in at [Blog & Newsletter admin](http://127.0.0.1:5176/admin?section=newsletter). Through **Admin → Users**, assign **Blog/Newsletter Editor** to a CSA user. Editors can save and preview drafts, publish blog posts, and change the title, summary, or visibility of a sent issue.
+Use the isolated CSA Store database and the existing local development server. The [newsletter homepage](http://127.0.0.1:5176/newsletter/) opens the latest published issue. Browse earlier issues in the [Newsletter Archive](http://127.0.0.1:5176/newsletter/archive) or go to [Blog Entries](http://127.0.0.1:5176/newsletter/blog). Sign in at [Blog & Newsletter admin](http://127.0.0.1:5176/admin?section=newsletter). Through **Admin → Users**, assign **Blog/Newsletter Editor** to a CSA user. Editors can save and preview drafts, publish blog posts, and change the title, summary, or visibility of a sent issue.
 
 ```sh
 npm --prefix apps/api run migrate:newsletter -- --local --check
@@ -11,15 +11,17 @@ npm --prefix apps/api run import:newsletter-wix -- --local --apply
 npm run dev
 ```
 
-The newsroom tables require the explicit migration. The Wix import downloads the published article bodies and supported images into the selected database. Each source URL imports once. The JSON report lists failed posts and media that needs attention. Save the report outside version control. Review reported media and the newest, oldest, and topic-filtered posts before cutover.
+The newsroom tables require the explicit migration. The Wix import reads the published [farm blog archive](https://www.deckfamilyfarm.com/farm-blog-archive) and downloads article content and full-size images into the selected database. Each source URL imports once. The JSON report lists failed posts and media that needs attention. Save the report outside version control. Review reported media and the newest, oldest, and topic-filtered posts before cutover.
 
-The local site's **Newsletter** menu opens the archive. **Read full issue** opens the complete saved issue. To load real issues into the isolated database, make `BREVO_API_KEY` and `BREVO_NEWSLETTER_LIST_ID` available in the command's environment and run `npm --prefix apps/api run sync:newsletter-brevo -- --local --apply`. Each issue must pass the same list and send checks as production.
+To review legacy inline photos in the local archive, run `npm --prefix apps/api run import:newsletter-wix -- --local --repair-body-photos --check`. Use `--apply` in place of `--check` to replace low-resolution images when the published article's text, links, and photo order match its Wix source. Posts with unpublished edits stay available for editorial review.
+
+To recover legacy photo galleries that show up as empty bullets, run the same command with `--repair-galleries` in place of `--repair-body-photos`. The repair compares the published lists with their Wix source, downloads the missing gallery photos, and removes empty list items.
+
+The **Newsletter** tab opens the latest issue and links to the archive. **Read full issue** in the archive opens a permanent issue link. The signup banner on the newsletter and blog pages opens the hosted Brevo form and uses `VITE_BREVO_SIGNUP_FORM_URL` when configured. To load real issues into the isolated database, make `BREVO_API_KEY` and `BREVO_NEWSLETTER_LIST_ID` available in the command's environment and run `npm --prefix apps/api run sync:newsletter-brevo -- --local --apply`. Each issue must pass the same list and send checks as production.
 
 ## Server deployment
 
-On December 14, 2026, `newsletter.deckfamilyfarm.com` and `store.deckfamilyfarm.com` both resolved to `146.190.123.155`. The newsletter hostname answered over HTTPS and its `/api/health` returned `{"ok":true}`. The newsletter endpoint returned HTTP 404 on the deployed build. The existing hostname, certificate, and proxy are ready for the application deploy.
-
-From the existing server checkout, install the locked dependencies, migrate the newsletter tables, import the Wix archive while the old URLs still work, then rebuild and restart the shared PM2 process. Use the same Node installation as the running store.
+From the existing server checkout, install the locked dependencies, migrate the newsletter tables, import the Wix archive, then rebuild and restart the shared PM2 process. Use the same Node installation as the running store.
 
 ```sh
 cd /home/jdeck/code/csa-store
@@ -38,6 +40,13 @@ curl -fsS https://newsletter.deckfamilyfarm.com/api/newsletter/entries/issue
 ```
 
 An empty issue list is expected until the first Brevo import. Open the hostname in a browser and follow a Blog Entries link to verify the frontend and deep links.
+
+For an archive that was imported before these fixes, review the gallery and inline photo repairs from the server checkout. Each command reports which posts are ready for repair. Replace `--check` with `--apply` to write the reviewed changes. Run the gallery repair first so the inline photo check can compare the complete photo sequence.
+
+```sh
+npm --prefix apps/api run import:newsletter-wix -- --repair-galleries --check
+npm --prefix apps/api run import:newsletter-wix -- --repair-body-photos --check
+```
 
 If you move the app to a new server, point the newsletter DNS record to the same host as the store and add its nginx virtual host. Proxy all paths to the existing CSA Store upstream at `http://127.0.0.1:5176` and pass `proxy_set_header Host $host;`. The frontend selects the newsletter site by hostname. Use the [existing merchandise nginx configuration](../deploy/nginx/merchandise.deckfamilyfarm.com.conf) as the template for a new HTTP site, changing the `server_name`. Validate and reload with `sudo nginx -t && sudo systemctl reload nginx`, then issue HTTPS with `sudo certbot --nginx -d newsletter.deckfamilyfarm.com --redirect` if the certificate is missing.
 

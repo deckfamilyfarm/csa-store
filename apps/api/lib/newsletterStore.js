@@ -75,13 +75,17 @@ async function verifyImageReferences(connection, content) {
   return ids;
 }
 
-async function setPublication(connection, id, content, { newEntry = false } = {}) {
+async function setPublicImageReferences(connection, id, content, { newEntry = false } = {}) {
   const images = content ? await verifyImageReferences(connection, content) : [];
   if (!newEntry) await connection.query('DELETE FROM newsletter_public_images WHERE entry_id = ?', [id]);
   if (images.length) {
     await connection.query('INSERT INTO newsletter_public_images (entry_id, image_id) VALUES ?',
       [images.map(image => [id, image])]);
   }
+}
+
+async function setPublication(connection, id, content, options) {
+  await setPublicImageReferences(connection, id, content, options);
   await connection.query('UPDATE newsletter_entries SET published = ?, public_date = ? WHERE id = ?',
     [content ? JSON.stringify(content) : null, content ? publicationDate(content) : null, id]);
 }
@@ -112,6 +116,15 @@ export async function getPublishedNewsletter(pool, kind, slug) {
   );
   if (!rows.length) throw new NewsletterError(404, 'Entry not found.');
   return publicEntry(rows[0]);
+}
+
+export async function getLatestPublishedIssue(pool) {
+  const [[row]] = await pool.query(
+    `SELECT slug, ${dateSelect}, published AS content FROM newsletter_entries
+      WHERE kind = 'issue' AND public_date IS NOT NULL
+      ORDER BY public_date DESC, id DESC LIMIT 1`
+  );
+  return row ? publicEntry(row) : null;
 }
 
 export async function listEditorNewsletter(pool, kind) {
@@ -189,6 +202,24 @@ export async function publishEditorNewsletter(pool, { id, revision, publish }) {
 export async function newsletterSourceExists(pool, sourceKey) {
   const [rows] = await pool.query('SELECT id FROM newsletter_entries WHERE source_key = ?', [sourceKey]);
   return rows.length > 0;
+}
+
+export async function repairPublishedWixBody(pool, { id, revision, html }) {
+  return transaction(pool, async connection => {
+    const current = await entry(connection, id, true);
+    if (current.kind !== 'blog' || current.source !== 'wix' || !current.published ||
+        current.revision !== revision || JSON.stringify(current.draft) !== JSON.stringify(current.published)) {
+      throw new NewsletterError(409, 'The published Wix post changed or has unpublished edits.');
+    }
+    const content = normalizeNewsletterContent({ ...current.published, html });
+    await setPublicImageReferences(connection, id, content);
+    const snapshot = JSON.stringify(content);
+    await connection.query(
+      'UPDATE newsletter_entries SET draft = ?, published = ?, revision = revision + 1 WHERE id = ?',
+      [snapshot, snapshot, id]
+    );
+    return entry(connection, id);
+  });
 }
 
 export async function importPublishedNewsletter(pool, { kind, slug, sourceKey, content }) {

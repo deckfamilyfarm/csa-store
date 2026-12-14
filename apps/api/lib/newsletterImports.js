@@ -1,12 +1,16 @@
 import { load } from 'cheerio';
+import sharp from 'sharp';
 import {
-  cleanNewsletterEmail, maxNewsletterImageBytes, newsletterBodyText, newsletterSlug,
-  sanitizeNewsletterBody
+  cleanNewsletterEmail, maxNewsletterImageBytes, newsletterBodyText, newsletterImageId, newsletterImagePath,
+  newsletterSlug, prepareNewsletterImage, removeEmptyNewsletterLists, sanitizeNewsletterBody
 } from './newsletterContent.js';
-import { importPublishedNewsletter, newsletterSourceExists, storeNewsletterImage } from './newsletterStore.js';
+import {
+  importPublishedNewsletter, newsletterSourceExists, readNewsletterImage, repairPublishedWixBody, storeNewsletterImage
+} from './newsletterStore.js';
 
 export const wixOrigin = 'https://www.deckfamilyfarm.com';
 const wixSitemap = `${wixOrigin}/blog-posts-sitemap.xml`;
+const wixBlogPath = '/farm-blog-archive';
 const wixTopics = new Map([
   ['farm-news', 'Farm News'], ['people', 'People'], ['product', 'Product'],
   ['recipies', 'Recipes'], ['policies-and-procedures', 'Policies']
@@ -106,6 +110,36 @@ function externalVideo(input) {
   return null;
 }
 
+function wixImageSource(image) {
+  const src = image.attr('src');
+  if (src && !src.startsWith('data:')) return src;
+  return image.attr('data-src') || image.closest('wix-image').attr('data-src') || src;
+}
+
+function wixGalleryLists($, description) {
+  return description.find('ul, ol').toArray().map(element => {
+    const list = $(element);
+    const items = list.children('li');
+    const thumbnails = list.closest('[data-hook="gallery-thumbnail-navigation"]').length > 0;
+    const photos = list.is('ul[data-hook^="gallery-"]') && !thumbnails
+      ? items.toArray().map(item => {
+        const image = $(item).find('figure img').first();
+        return {
+          src: wixImageSource(image), alt: image.attr('alt') || '',
+          caption: $(item).find('figcaption').first().text().trim()
+        };
+      })
+      : null;
+    return { list, tag: element.name, count: items.length, thumbnails, photos };
+  });
+}
+
+function galleryFigure($, photo) {
+  const figure = $('<figure>').append($('<img>').attr({ src: photo.src, alt: photo.alt }));
+  if (photo.caption) figure.append($('<figcaption>').text(photo.caption));
+  return figure;
+}
+
 export function parseWixPost(html, path) {
   const $ = load(html);
   const article = $('article[data-hook="post"]').first();
@@ -133,23 +167,35 @@ export function parseWixPost(html, path) {
       node.remove();
     }
   }
+  const lists = wixGalleryLists($, description);
+  for (const { list, thumbnails, photos } of lists) {
+    if (thumbnails) list.remove();
+    else if (photos) {
+      const gallery = $('<div class="newsletter-gallery">');
+      for (const photo of photos) {
+        if (photo.src) gallery.append(galleryFigure($, photo));
+      }
+      if (gallery.children().length) list.replaceWith(gallery);
+      else list.remove();
+    }
+  }
   description.find('noscript, script, style, button, form, [aria-hidden="true"]:not(:has(img))').remove();
   for (const element of description.find('img').toArray()) {
     const image = $(element);
-    const source = image.attr('src');
-    if (!source || source.startsWith('data:')) {
-      const lazy = image.attr('data-src') || image.closest('wix-image').attr('data-src');
-      if (lazy) image.attr('src', lazy);
-    }
+    const source = wixImageSource(image);
+    if (source) image.attr('src', source);
   }
 
   const metaImage = Array.isArray(metadata.image) ? metadata.image[0] : metadata.image;
   const hero = article.find('[data-hook="post-hero-image"] img').first();
-  const cover = hero.attr('src') || metaImage?.url || (typeof metaImage === 'string' ? metaImage : null);
+  const cover = [hero.attr('src'), hero.attr('data-src'), metaImage?.url, metaImage].find(
+    source => typeof source === 'string' && wixPhotoSources(source).length
+  ) || null;
   return {
     title: metadata.headline, summary: newsletterBodyText(metadata.description || '').slice(0, 600),
     author: metadata.author?.name || '', sourceDate: metadata.datePublished,
-    cover, coverAlt: hero.attr('alt') || '', html: description.html() || '', warnings
+    cover, coverAlt: hero.attr('alt') || '', html: description.html() || '', warnings,
+    lists: lists.map(({ list, ...descriptor }) => descriptor)
   };
 }
 
@@ -170,7 +216,7 @@ export function parseWixFeed(html, categorySlug) {
 
 async function readWixListing(path, read) {
   const paths = new Set();
-  const categorySlug = path.startsWith('/blog/categories/') ? path.split('/').pop() : undefined;
+  const categorySlug = path.startsWith(`${wixBlogPath}/categories/`) ? path.split('/').pop() : undefined;
   for (let page = 1; page <= 100; page++) {
     const url = new URL(page === 1 ? path : `${path}/page/${page}`, wixOrigin);
     let result;
@@ -195,6 +241,15 @@ function permittedImage(url, provider) {
   ].some(host => url.hostname === host || url.hostname.endsWith(`.${host}`));
 }
 
+export function wixPhotoSources(src) {
+  const url = webUrl(src, wixOrigin);
+  if (!url || !permittedImage(url, 'wix')) return [];
+  const asset = url.pathname.split('/')[2];
+  if (!asset || !/\.(?:avif|gif|jpe?g|png|webp)$/i.test(asset)) return [url.href];
+  const original = `${url.origin}/media/${asset}`;
+  return [`${original}/v1/fit/w_1600,h_1600/file.webp`, original];
+}
+
 function localizeImages(pool, fetchImpl, provider) {
   // Deduplicate both the article cover and repeated source images within this run.
   const pending = new Map();
@@ -203,10 +258,15 @@ function localizeImages(pool, fetchImpl, provider) {
     const url = webUrl(src, pageUrl);
     if (!url || !permittedImage(url, provider)) return null;
     url.hash = '';
-    const key = url.href;
+    const sources = provider === 'wix' ? wixPhotoSources(url) : [url.href];
+    const key = sources[0];
     if (!pending.has(key)) {
-      const operation = readRemote(url, { fetchImpl, limit: maxNewsletterImageBytes })
+      const loadImage = source => readRemote(source, { fetchImpl, limit: maxNewsletterImageBytes })
         .then(bytes => storeNewsletterImage(pool, bytes));
+      const operation = loadImage(key).catch(error => {
+        if (!sources[1]) throw error;
+        return loadImage(sources[1]);
+      });
       pending.set(key, operation);
       operation.catch(() => pending.delete(key));
     }
@@ -246,9 +306,9 @@ export async function importWixNewsletter(pool, { apply, fetchImpl = fetch, onPr
   const read = async url => (await readRemote(url, { fetchImpl })).toString('utf8');
   const sitemap = wixSitemapEntries(await read(wixSitemap));
   if (!sitemap.length) throw new Error('Wix post sitemap did not return any post URLs.');
-  const fromListing = await readWixListing('/blog', read);
+  const fromListing = await readWixListing(wixBlogPath, read);
   const categoryResults = await mapConcurrent([...wixTopics], async ([slug, label]) => ({
-    label, paths: await readWixListing(`/blog/categories/${slug}`, read)
+    label, paths: await readWixListing(`${wixBlogPath}/categories/${slug}`, read)
   }));
   const paths = [...new Set([...sitemap, ...fromListing, ...categoryResults.flatMap(category => [...category.paths])])];
   const getImage = apply ? localizeImages(pool, fetchImpl, 'wix') : null;
@@ -279,6 +339,183 @@ export async function importWixNewsletter(pool, { apply, fetchImpl = fetch, onPr
     }
   });
   return { discovered: paths.length, categories: categoryResults.map(({ label, paths: posts }) => ({ label, posts: posts.size })), results };
+}
+
+function photoLayout($) {
+  const labels = $('img').map((_i, img) => ($(img).attr('alt') || '').trim()).get();
+  const links = $('a[href]').map((_i, link) => $(link).attr('href')).get();
+  return JSON.stringify([newsletterBodyText($.html()), labels, links]);
+}
+
+function sourceBodyPhotos(parsed, pageUrl) {
+  const source = load(parsed.html, {}, false);
+  const origins = [];
+  for (const element of source('img').toArray()) {
+    const image = source(element);
+    const urls = wixPhotoSources(image.attr('src'));
+    if (urls.length) {
+      origins.push(urls);
+      image.attr('src', `${newsletterImagePath}${'0'.repeat(64)}`);
+    } else if (image.attr('alt')) {
+      image.replaceWith(source('<p>').text(image.attr('alt')));
+    } else image.remove();
+  }
+  for (const element of source('a').toArray()) {
+    const link = source(element);
+    link.attr('href', absoluteLink(link.attr('href'), pageUrl));
+  }
+  const sanitized = load(sanitizeNewsletterBody(source.html()), {}, false);
+  return { origins, layout: photoLayout(sanitized) };
+}
+
+async function publishedWixPosts(pool) {
+  const [rows] = await pool.query(
+    `SELECT id, slug, revision, source_key AS sourceKey, published AS content
+      FROM newsletter_entries
+      WHERE kind = 'blog' AND public_date IS NOT NULL AND draft = published AND source_key LIKE 'wix:%'
+      ORDER BY id`
+  );
+  return rows;
+}
+
+async function readWixPost(pageUrl, path, fetchImpl) {
+  const loadPost = async () => parseWixPost((await readRemote(pageUrl, { fetchImpl })).toString('utf8'), path);
+  return loadPost().catch(loadPost);
+}
+
+export async function repairWixGalleries(pool, { apply, fetchImpl = fetch, onProgress = () => {} }) {
+  const rows = await publishedWixPosts(pool);
+  const getImage = apply && localizeImages(pool, fetchImpl, 'wix');
+  const results = await mapConcurrent(rows, async row => {
+    try {
+      const content = typeof row.content === 'string' ? JSON.parse(row.content) : row.content;
+      if (!/<(?:ul|ol)\b/i.test(content.html)) return { slug: row.slug, status: 'unchanged' };
+      const probe = load(content.html, {}, false);
+      if (!removeEmptyNewsletterLists(probe)) return { slug: row.slug, status: 'unchanged' };
+      const path = wixPostPath(row.sourceKey.slice('wix:'.length));
+      if (!path) return { slug: row.slug, status: 'held', reason: 'Invalid Wix source URL.' };
+      const pageUrl = `${wixOrigin}${path}`;
+      const post = await readWixPost(pageUrl, path, fetchImpl);
+      const $ = load(content.html, {}, false);
+      const localLists = $('ul, ol').toArray();
+      if (localLists.length !== post.lists.length || post.lists.some(({ tag, count }, index) =>
+        localLists[index].name !== tag || $(localLists[index]).children('li').length !== count)) {
+        return { slug: row.slug, status: 'held', reason: 'The Wix source and published lists no longer match.' };
+      }
+      let restored = 0;
+      for (const [index, { thumbnails, photos }] of post.lists.entries()) {
+        const list = $(localLists[index]);
+        if (thumbnails) {
+          list.remove();
+          continue;
+        }
+        if (!photos) continue;
+        const gallery = $('<div class="newsletter-gallery">');
+        const items = list.children('li').toArray();
+        for (const [position, photo] of photos.entries()) {
+          const item = $(items[position]);
+          if (item.find('img[src]').length) {
+            gallery.append(item.contents());
+            continue;
+          }
+          if (!wixPhotoSources(photo.src).length) {
+            if (item.text().trim()) gallery.append(item.contents());
+            continue;
+          }
+          const src = apply ? await getImage(photo.src, pageUrl) : photo.src;
+          if (!src) throw new Error('A gallery photo could not be copied from Wix.');
+          const existing = item.children('figure').first();
+          if (existing.length) {
+            existing.prepend($('<img>').attr({ src, alt: photo.alt }));
+            if (photo.caption && !existing.find('figcaption').length) {
+              existing.append($('<figcaption>').text(photo.caption));
+            }
+            gallery.append(item.contents());
+          } else gallery.append(galleryFigure($, { ...photo, src }));
+          restored++;
+        }
+        if (gallery.children().length) list.replaceWith(gallery);
+        else list.remove();
+      }
+      removeEmptyNewsletterLists($);
+      if (apply) await repairPublishedWixBody(pool, { id: row.id, revision: row.revision, html: $.html() });
+      return { slug: row.slug, status: apply ? 'repaired' : 'ready', photos: restored };
+    } catch (error) {
+      return { slug: row.slug, status: 'failed', error: error.message };
+    } finally {
+      onProgress(row.slug);
+    }
+  });
+  return { reviewed: rows.length, results };
+}
+
+export async function repairWixBodyPhotos(pool, { apply, fetchImpl = fetch, onProgress = () => {} }) {
+  const rows = await publishedWixPosts(pool);
+  const sizes = new Map();
+  const downloads = new Map();
+  const imageSize = async bytes => {
+    const { width, height } = await sharp(bytes).metadata();
+    return Math.max(width || 0, height || 0);
+  };
+  function existingSize(id) {
+    if (!sizes.has(id)) sizes.set(id, readNewsletterImage(pool, id, true).then(imageSize));
+    return sizes.get(id);
+  }
+  function originalPhoto(urls) {
+    if (!downloads.has(urls[0])) {
+      const loadPhoto = async url => prepareNewsletterImage(await readRemote(url, { fetchImpl, limit: maxNewsletterImageBytes }));
+      const operation = loadPhoto(urls[0]).catch(error => {
+        if (!urls[1]) throw error;
+        return loadPhoto(urls[1]);
+      });
+      downloads.set(urls[0], operation);
+      operation.catch(() => downloads.delete(urls[0]));
+    }
+    return downloads.get(urls[0]);
+  }
+
+  const results = await mapConcurrent(rows, async row => {
+    try {
+      const content = typeof row.content === 'string' ? JSON.parse(row.content) : row.content;
+      const $ = load(content.html, {}, false);
+      const candidates = [];
+      for (const [index, element] of $('img').toArray().entries()) {
+        const id = newsletterImageId($(element).attr('src'));
+        if (!id) continue;
+        const size = await existingSize(id);
+        if (size < 480) candidates.push({ index, element, size });
+      }
+      if (!candidates.length) return { slug: row.slug, status: 'unchanged' };
+      const path = wixPostPath(row.sourceKey.slice('wix:'.length));
+      if (!path) return { slug: row.slug, status: 'held', reason: 'Invalid Wix source URL.' };
+      const pageUrl = `${wixOrigin}${path}`;
+      const post = await readWixPost(pageUrl, path, fetchImpl);
+      const { origins, layout } = sourceBodyPhotos(post, pageUrl);
+      if (origins.length !== $('img').length || layout !== photoLayout($)) {
+        return { slug: row.slug, status: 'held', reason: 'The Wix article body no longer matches this publication.' };
+      }
+      let count = 0;
+      let unavailable = 0;
+      for (const { index, element, size } of candidates) {
+        try {
+          const image = await originalPhoto(origins[index]);
+          if (await imageSize(image.bytes) < Math.max(240, size * 1.4)) continue;
+          if (apply) await pool.query('INSERT IGNORE INTO newsletter_images (id, bytes) VALUES (?, ?)', [image.id, image.bytes]);
+          $(element).attr('src', `${newsletterImagePath}${image.id}`);
+          count++;
+        } catch {
+          unavailable++;
+        }
+      }
+      if (apply && count) await repairPublishedWixBody(pool, { id: row.id, revision: row.revision, html: $.html() });
+      return { slug: row.slug, status: count ? (apply ? 'repaired' : 'ready') : 'unchanged', photos: count, unavailable };
+    } catch (error) {
+      return { slug: row.slug, status: 'failed', error: error.message };
+    } finally {
+      onProgress(row.slug);
+    }
+  });
+  return { reviewed: rows.length, results };
 }
 
 export function verifiedBrevoSend(campaign, listId) {

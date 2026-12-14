@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { fetchNewsletter, newsletterBase, newsletterDate, newsletterUrl, publicNewsletterImage } from '../newsletterApi.js';
+import {
+  fetchLatestNewsletter, fetchNewsletter, newsletterBase, newsletterDate, newsletterHomeUrl,
+  newsletterUrl, publicNewsletterImage
+} from '../newsletterApi.js';
+import { hostedUrl as signupUrl } from '../newsletterSignup.js';
 import { DeckPageHeader } from './DeckPageHeader.jsx';
 import { NewsletterArticle } from './NewsletterArticle.jsx';
 import { SubscribeFooter } from './SubscribeFooter.jsx';
@@ -9,7 +13,8 @@ import './newsletter.css';
 function routeFor(location) {
   const path = location.pathname.slice(newsletterBase(location).length).replace(/\/$/, '');
   const parts = path.split('/').filter(Boolean);
-  if (!parts.length || (parts.length === 1 && parts[0] === 'archive')) return { kind: 'issue' };
+  if (!parts.length) return { kind: 'issue', latest: true };
+  if (parts.length === 1 && parts[0] === 'archive') return { kind: 'issue' };
   if (parts.length === 1 && parts[0] === 'blog') return { kind: 'blog' };
   if (parts.length === 2) {
     try {
@@ -25,16 +30,26 @@ function routeFor(location) {
   return { kind: 'issue', invalid: true };
 }
 
-function NewsletterHeader({ kind }) {
+function NewsletterHeader({ kind, latest }) {
   return <>
     <DeckPageHeader homeHref={getFarmHomeUrl()} navLinks={buildSubscribeNavLinks({ newsletterCurrent: true })} />
     <div className="newsletter-header">
       <nav className="container newsletter-section-nav" aria-label="Newsletter and blog">
-        <a href={newsletterUrl('issue')} aria-current={kind === 'issue' ? 'page' : undefined}>Newsletter Archive</a>
+        <a href={newsletterHomeUrl()} aria-current={kind === 'issue' ? (latest ? 'page' : 'location') : undefined}>Newsletter</a>
         <a href={newsletterUrl('blog')} aria-current={kind === 'blog' ? 'page' : undefined}>Blog Entries</a>
       </nav>
     </div>
   </>;
+}
+
+function NewsletterSignupBanner() {
+  if (!signupUrl) return null;
+  return <aside className="newsletter-signup-banner" aria-label="Newsletter signup">
+    <div className="container newsletter-signup-inner">
+      <p>Get farm news, recipes, and CSA updates by email.</p>
+      <a href={signupUrl}>Sign up for the newsletter <span aria-hidden="true">→</span></a>
+    </div>
+  </aside>;
 }
 
 function IssueList({ entries }) {
@@ -78,23 +93,26 @@ function listUrl(kind, topic, page = 1) {
 }
 
 export function NewsletterStorefront() {
-  const { kind, slug, invalid } = routeFor(window.location);
+  const { kind, slug, invalid, latest } = routeFor(window.location);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const params = new URLSearchParams(window.location.search);
   const topic = kind === 'blog' ? params.get('topic') || '' : '';
   const page = Number(params.get('page') || 1);
-  const title = kind === 'blog' ? 'Blog Entries' : 'Newsletter Archive';
+  const sectionTitle = kind === 'blog' ? 'Blog Entries' : 'Newsletter Archive';
+  const title = latest ? 'Latest Newsletter' : sectionTitle;
+  const reading = Boolean(slug || latest);
 
   useEffect(() => {
     if (invalid) return undefined;
     const controller = new AbortController();
-    const query = slug ? '' : `?${new URLSearchParams({ topic, page })}`;
-    fetchNewsletter(kind, slug, query, controller.signal).then(setData).catch(err => {
+    const query = reading ? '' : `?${new URLSearchParams({ topic, page })}`;
+    const request = latest ? fetchLatestNewsletter(controller.signal) : fetchNewsletter(kind, slug, query, controller.signal);
+    request.then(setData).catch(err => {
       if (!controller.signal.aborted) setError(err);
     });
     return () => controller.abort();
-  }, [kind, slug, invalid, topic, page]);
+  }, [kind, slug, invalid, latest, reading, topic, page]);
 
   useEffect(() => {
     document.title = `${data?.entry?.title || title} | Deck Family Farm`;
@@ -103,20 +121,24 @@ export function NewsletterStorefront() {
   const liabilityUrl = slug => new URL(`/liability/${slug}`, getSubscribeHostUrl()).href;
 
   return <div className="subscribe-page newsletter-site">
-    <NewsletterHeader kind={kind} />
+    <NewsletterHeader kind={kind} latest={latest} />
     <main id="newsletter-main">
-      {!slug && !invalid && <div className={`newsletter-hero newsletter-hero-${kind}`}>
+      <NewsletterSignupBanner />
+      {!reading && !invalid && <div className={`newsletter-hero newsletter-hero-${kind}`}>
         <div className="container newsletter-hero-copy">
           <h1>{title}</h1>
           <p>{kind === 'issue' ? 'Past issues of the Full Farm CSA newsletter.' : 'Stories, recipes, and updates from Deck Family Farm.'}</p>
         </div>
       </div>}
       <div className={`newsletter-frame newsletter-main${kind === 'issue' ? ' newsletter-main-issues' : ''}`}>
-        {(slug || invalid) && <a className="newsletter-back" href={newsletterUrl(kind)}>← {title}</a>}
+        {latest ? <a className="newsletter-back" href={newsletterUrl('issue')}>Newsletter Archive →</a> :
+          (slug || invalid) ? <a className="newsletter-back" href={newsletterUrl(kind)}>← {sectionTitle}</a> :
+            kind === 'issue' && <a className="newsletter-back" href={newsletterHomeUrl()}>← Latest Issue</a>}
         {invalid || error ? <p role="alert" className="newsletter-feedback">
           {invalid || error?.status === 404 ? 'This entry could not be found.' : error.message}
-        </p> : !data ? <p role="status" className="newsletter-feedback">Loading…</p> : slug ?
-          <NewsletterArticle entry={data.entry} kind={kind} /> : <>
+        </p> : !data ? <p role="status" className="newsletter-feedback">Loading…</p> : reading ?
+          (data.entry ? <NewsletterArticle entry={data.entry} kind={kind} /> :
+            <p className="newsletter-feedback">No newsletter issues are available yet.</p>) : <>
             {kind === 'blog' && <nav className="newsletter-filters" aria-label="Blog topics">
               <a href={listUrl(kind, '')} aria-current={!topic ? 'page' : undefined}>All Topics</a>
               {data.topics.map(filter => <a key={filter.slug} href={listUrl(kind, filter.slug)}
