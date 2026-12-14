@@ -8,6 +8,10 @@ test('all shared menus link to merchandise, turkeys, subscribe and dropsites on 
     try {
       const links = buildSubscribeNavLinks().flatMap(link => link.children || [link]);
       assert.equal(links.find(link => link.label === 'CSA Shopping').href, 'https://fullfarmcsa.deckfamilyfarm.com/');
+      assert.equal(links.find(link => link.label === 'Newsletter').href,
+        origin.startsWith('http:') ? `${origin}/newsletter/` : 'https://www.deckfamilyfarm.com/blog');
+      assert.equal(links.find(link => link.label === 'Newsletter').current, false);
+      assert.equal(buildSubscribeNavLinks({ newsletterCurrent: true }).find(link => link.current).label, 'Newsletter');
       for (const [label, route] of [['Turkeys', 'turkeys'], ['Merchandise', 'merchandise'], ['Subscribe', 'subscribe'], ['Become a Drop Site Host', 'dropsites']]) {
         assert.equal(links.find(link => link.label === label).href,
           origin.startsWith('http:') ? `${origin}/${route}` : `https://${route}.deckfamilyfarm.com/`);

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 
 export function DeckPageHeader({
   navLinks = [],
+  homeHref = "https://www.deckfamilyfarm.com",
   authLabel = "",
   onAuthAction = null
 }) {
@@ -10,7 +11,7 @@ export function DeckPageHeader({
   return (
     <header className="subscribe-header">
       <div className="container subscribe-header-row">
-        <a className="subscribe-wordmark" href="https://www.deckfamilyfarm.com">
+        <a className="subscribe-wordmark" href={homeHref}>
           <img
             className="subscribe-wordmark-logo"
             src="/images/subscribe-logo.avif"
@@ -35,7 +36,7 @@ export function DeckPageHeader({
           <span />
           <span />
         </button>
-        <nav className={`subscribe-nav${mobileMenuOpen ? " mobile-open" : ""}`}>
+        <nav aria-label="Site menu" className={`subscribe-nav${mobileMenuOpen ? " mobile-open" : ""}`}>
           {navLinks.map((link) =>
             Array.isArray(link.children) && link.children.length > 0 ? (
               <div key={link.label} className="subscribe-nav-group">
@@ -57,6 +58,7 @@ export function DeckPageHeader({
                 key={`${link.label}-${link.href}`}
                 className="subscribe-nav-single"
                 href={link.href}
+                aria-current={link.current ? "page" : undefined}
                 onClick={() => setMobileMenuOpen(false)}
               >
                 {link.label}

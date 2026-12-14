@@ -11,6 +11,11 @@
   "dependencies": {
     "@stripe/react-stripe-js": "^6.3.0",
     "@stripe/stripe-js": "^9.5.0",
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },

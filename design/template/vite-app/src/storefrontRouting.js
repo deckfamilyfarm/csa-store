@@ -28,3 +28,10 @@ export function usesMerchandiseStorefront(href) {
   if (['subscribe', 'dropsites', 'store', 'turkeys'].includes(url.searchParams.get('experience'))) return false;
   return url.hostname === 'merchandise.deckfamilyfarm.com' || pathRoute === 'merchandise' || url.searchParams.get('experience') === 'merchandise' || route === 'merchandise' || route.startsWith('merchandise/');
 }
+
+export function usesNewsletterStorefront(href) {
+  if (usesAdminPortal(href)) return false;
+  const url = new URL(href);
+  if (/^#\/?(?:admin|account|reset-password)(?:[/?]|$)/.test(url.hash)) return false;
+  return url.hostname === 'newsletter.deckfamilyfarm.com' || /^\/newsletter(?:\/|$)/.test(url.pathname);
+}

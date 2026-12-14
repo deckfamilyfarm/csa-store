@@ -24,6 +24,7 @@ import { storefrontRouter, storefrontAdminRouter, storefrontStripeWebhook } from
 import { assertFinancialSchema } from './lib/memberFinancialSchema.js';
 import { getPool } from './db.js';
 import { merchandiseRouter, merchandiseAdminRouter, merchandiseStripeWebhook, merchandisePrintifyWebhook } from './routes/merchandise.js';
+import { createNewsletterRouters } from './routes/newsletter.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -105,6 +106,9 @@ app.use("/api/storefront", storefrontRouter);
 app.use("/api/admin/storefront", storefrontAdminRouter);
 app.use('/api/merchandise', merchandiseRouter);
 app.use('/api/admin/merchandise', merchandiseAdminRouter);
+const newsletterRouters = createNewsletterRouters();
+app.use('/api/newsletter', newsletterRouters.publicRouter);
+app.use('/api/admin/newsletter', newsletterRouters.adminRouter);
 app.use("/api/admin", adminRoutes);
 
 if (serveFrontend) {

@@ -3,7 +3,7 @@ import { getSiteContentValue } from "../siteContent.js";
 import { categoryLabel } from "../categoryLabel.js";
 import { DeckPageHeader } from "./DeckPageHeader.jsx";
 import { SubscribeFooter } from "./SubscribeFooter.jsx";
-import { getTurkeyHostUrl, subscriptionStoreUrl } from './subscribeNavigation.js';
+import { getNewsletterMenuUrl, getTurkeyHostUrl, subscriptionStoreUrl } from './subscribeNavigation.js';
 
 const DEFAULT_PRODUCT_IMAGE = "/images/subscribe-products.jpg";
 
@@ -209,7 +209,7 @@ export function HomeLandingPage({
           { label: "Frequently Asked Questions", href: subscribeUrl }
         ]
       },
-      { label: "Newsletter", href: "https://www.deckfamilyfarm.com/blog" },
+      { label: "Newsletter", href: getNewsletterMenuUrl() },
       { label: "Events", href: "https://www.deckfamilyfarm.com/events" },
       {
         label: "Shop",

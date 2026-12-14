@@ -5,10 +5,10 @@ export function subscriptionStoreUrl() {
   return "https://fullfarmcsa.deckfamilyfarm.com/";
 }
 
-function isLocalHost() {
+export function isLocalHost() {
   if (typeof window === "undefined") return false;
-  const host = String(window.location.host || "").toLowerCase();
-  return host.includes("localhost") || host.includes("127.0.0.1");
+  const host = window.location.hostname.toLowerCase();
+  return host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "[::1]";
 }
 
 function localPath(path) {
@@ -32,7 +32,15 @@ export function getMerchandiseHostUrl() {
   return isLocalHost() ? localPath("/merchandise") : "https://merchandise.deckfamilyfarm.com/";
 }
 
-export function buildSubscribeNavLinks() {
+export function getNewsletterMenuUrl() {
+  return isLocalHost() ? localPath("/newsletter/") : "https://www.deckfamilyfarm.com/blog";
+}
+
+export function getFarmHomeUrl() {
+  return isLocalHost() ? localPath("/") : "https://www.deckfamilyfarm.com/";
+}
+
+export function buildSubscribeNavLinks({ newsletterCurrent = false } = {}) {
   return [
     {
       label: "Our Farm",
@@ -50,7 +58,7 @@ export function buildSubscribeNavLinks() {
         { label: "Become a Drop Site Host", href: getDropsitesHostUrl() }
       ]
     },
-    { label: "Newsletter", href: "https://www.deckfamilyfarm.com/blog" },
+    { label: "Newsletter", href: getNewsletterMenuUrl(), current: newsletterCurrent },
     { label: "Events", href: "https://www.deckfamilyfarm.com/events" },
     {
       label: "Shop",

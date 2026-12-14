@@ -29,7 +29,7 @@ async function isActiveUser(userId) {
   return rows.length > 0 && Number(rows[0].active) !== 0;
 }
 
-export async function requireAdmin(req, res, next) {
+export async function requireAdminSession(req, res, next) {
   const authHeader = req.headers.authorization || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
 
@@ -56,6 +56,16 @@ export async function requireAdmin(req, res, next) {
   }
 }
 
+export function requireAdmin(req, res, next) {
+  return requireAdminSession(req, res, () => {
+    const roles = req.admin.adminRoles;
+    if (roles.length && roles.every(role => role === 'blog_newsletter_editor')) {
+      return res.status(403).json({ error: 'Insufficient admin permissions' });
+    }
+    return next();
+  });
+}
+
 export function requireAdminPermission(requiredRoles) {
   return async (req, res, next) => {
     const runAfterAdmin = () => {
@@ -66,7 +76,7 @@ export function requireAdminPermission(requiredRoles) {
     };
 
     if (req.admin) return runAfterAdmin();
-    return requireAdmin(req, res, (error) => {
+    return requireAdminSession(req, res, (error) => {
       if (error) return next(error);
       return runAfterAdmin();
     });

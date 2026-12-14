@@ -1,5 +1,10 @@
 export const ADMIN_ROLE_DEFINITIONS = [
   {
+    key: 'blog_newsletter_editor',
+    label: 'Blog/Newsletter Editor',
+    description: 'Write and publish blog posts and manage the public newsletter archive.'
+  },
+  {
     key: 'merchandise_admin',
     label: 'Merchandise Admin',
     description: 'Review supplier merchandise, approve local retail prices, and manage merchandise payments, fulfillment and refunds.'

@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { usesAdminPortal, usesTurkeyStorefront, usesMerchandiseStorefront } from './storefrontRouting.js';
+import { usesAdminPortal, usesTurkeyStorefront, usesMerchandiseStorefront, usesNewsletterStorefront } from './storefrontRouting.js';
+
+test('newsletter opens on its hostname and local paths while preserving staff and recovery routes', () => {
+  for (const url of [
+    'https://newsletter.deckfamilyfarm.com/',
+    'https://newsletter.deckfamilyfarm.com/post/easy-b%C3%B9n',
+    'http://127.0.0.1:5176/newsletter/archive/winter',
+    'http://127.0.0.1:5176/newsletter/blog?topic=recipes'
+  ]) assert.equal(usesNewsletterStorefront(url), true, url);
+  for (const url of [
+    'https://newsletter.deckfamilyfarm.com/admin',
+    'https://newsletter.deckfamilyfarm.com/#/admin',
+    'https://newsletter.deckfamilyfarm.com/#/reset-password',
+    'https://www.deckfamilyfarm.com/blog',
+    'http://127.0.0.1:5176/newslettering'
+  ]) assert.equal(usesNewsletterStorefront(url), false, url);
+});
 
 test('the admin host and local entry points open the staff portal', () => {
   for (const url of [

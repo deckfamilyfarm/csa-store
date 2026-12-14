@@ -65,7 +65,7 @@ import {
   users,
   vendors
 } from "../schema.js";
-import { requireAdmin, requireAdminPermission } from "../middleware/auth.js";
+import { requireAdmin, requireAdminPermission, requireAdminSession } from "../middleware/auth.js";
 import { getGoogleDrivePublishStatus } from "../lib/googleDrivePublishing.js";
 import {
   createLocalLineProductFromStoreProduct,
@@ -173,7 +173,7 @@ const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 const CONTENT_EDITOR_ROLES = ["content_editor", "marketing_admin"];
 const ORDER_VIEW_ROLES = ADMIN_ROLE_DEFINITIONS.map((role) => role.key).filter(
-  (roleKey) => roleKey !== "content_editor"
+  (roleKey) => !["content_editor", "blog_newsletter_editor"].includes(roleKey)
 );
 
 function serializeSiteContentBlock(row) {
@@ -3746,7 +3746,7 @@ router.post("/login", async (req, res) => {
   }
 });
 
-router.get("/me", requireAdmin, async (req, res) => {
+router.get("/me", requireAdminSession, async (req, res) => {
   const db = getDb();
   await ensureAdminAccessSchema();
   const userId = Number(req.admin?.userId || req.admin?.adminId);
