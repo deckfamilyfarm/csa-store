@@ -1491,6 +1491,25 @@ img {
   line-height: 1.7;
 }
 
+.subscribe-email-signup {
+  background: #fffaf1;
+  text-align: center;
+  scroll-margin-top: 6rem;
+}
+
+.subscribe-email-signup a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.subscribe-email-signup iframe {
+  display: block;
+  width: min(100%, 580px);
+  height: 640px;
+  margin: 16px auto 0;
+  border: 0;
+}
+
 .subscribe-footer {
   --subscribe-serif: "Cormorant Garamond", "Fraunces", "Times New Roman", serif;
   padding: 26px 0 34px;

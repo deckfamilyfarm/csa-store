@@ -1,4 +1,5 @@
 import React from "react";
+import { SubscribeEmailSignupLink } from "./SubscribeEmailSignup.jsx";
 
 export function SubscribeFooter({
   visitorLiabilityReleaseUrl = "/liability/visitor",
@@ -34,6 +35,7 @@ export function SubscribeFooter({
           </div>
         </div>
         <div className="subscribe-footer-links">
+          <SubscribeEmailSignupLink />
           <a className="subscribe-review-link" href={visitorLiabilityReleaseUrl}>
             <span className="subscribe-review-link-star" aria-hidden="true">
               !

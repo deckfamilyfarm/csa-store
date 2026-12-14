@@ -7,6 +7,7 @@ import {
   SUBSCRIBE_PORTAL_ONBOARDING_ENABLED
 } from "../portalFeatureFlags.js";
 import { DeckPageHeader } from "./DeckPageHeader.jsx";
+import { SubscribeEmailSignup } from "./SubscribeEmailSignup.jsx";
 import { SubscribeFooter } from "./SubscribeFooter.jsx";
 import {
   DELIVERY_MAP_URL,
@@ -1758,6 +1759,7 @@ export function SubscribePage({
             </div>
           </div>
         </section>
+        <SubscribeEmailSignup />
       </main>
 
       {dropSiteVideoOpen ? (

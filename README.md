@@ -67,6 +67,19 @@ Local testing
 - Production subscribe host:
   - `https://subscribe.deckfamilyfarm.com/`
 
+### Full Farm CSA email signup
+
+The site uses the **Full Farm CSA email signup** form under **Marketing → Forms** in Brevo. It requires email and explicit opt-in and uses **Double confirmation email** to add people to **Full Farm Confirmed Subscribers** after they confirm. [Brevo signup form setup](https://help.brevo.com/hc/en-us/articles/208771869-Create-a-sign-up-form-in-Brevo)
+
+To replace the form, use the new form’s **Share** step to set both public Vite build variables in `design/template/vite-app/.env.local` for local previews or in the production frontend build environment.
+
+| Variable | Value |
+| --- | --- |
+| `VITE_BREVO_SIGNUP_EMBED_URL` | HTTPS URL from the generated iframe’s `src` |
+| `VITE_BREVO_SIGNUP_FORM_URL` | HTTPS direct link to the same form |
+
+Set either variable to an empty string to hide the signup section and footer link for that build. The URLs are public and are shipped in the frontend bundle. The form requires no API key. After rebuilding, open the signup section from the footer and test both the embed and the hosted link on a phone and desktop. Use a test address to verify it joins the selected Brevo list only after confirming its email.
+
 Temporary portal toggles
 - By default, the subscribe page is in lightweight lead-capture mode: it gathers contact, address, plan, pickup/delivery, notes, and the signed agreement, then logs the lead without public portal onboarding.
 - Subscription request emails go to the submitted email address, include a `What you submitted` detail section, use `SUBSCRIBE_LEAD_FROM` if set, and always Bcc `fullfarmcsa@deckfamilyfarm.com` plus any `SUBSCRIBE_LEAD_NOTIFY_TO_BCC`, `SUBSCRIBE_LEAD_NOTIFY_TO`, or `SUBSCRIBE_NOTIFY_TO` values.
