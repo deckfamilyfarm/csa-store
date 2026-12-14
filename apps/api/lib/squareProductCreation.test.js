@@ -52,6 +52,28 @@ test("new items and every variation are available at all locations even when one
     assert.equal(Object.hasOwn(object, "absent_at_location_ids"), false);
   }
 });
+test("creation with reviewed locations limits the item and variation and checks both before linking", () => {
+  const preview = { ...previewFor(product, [packages[0]]), presentAtAllLocations: false, locationIds: ['MARKET-A', 'MARKET-B'] };
+  const confirmed = squareCreationRequest(preview, 'market-key').object;
+  const [variation] = confirmed.item_data.variations;
+  for (const object of [confirmed, variation]) {
+    assert.equal(object.present_at_all_locations, false);
+    assert.deepEqual(object.present_at_location_ids, preview.locationIds);
+  }
+  confirmed.id = 'ITEM';
+  variation.id = 'VARIATION';
+  variation.item_variation_data.item_id = confirmed.id;
+  const receipt = { id_mappings: [
+    { client_object_id: '#product-7', object_id: confirmed.id },
+    { client_object_id: '#package-70', object_id: variation.id }
+  ] };
+  assert.equal(creationLinks(preview, receipt, confirmed).length, 1);
+  variation.present_at_location_ids = ['MARKET-A'];
+  assert.throws(() => creationLinks(preview, receipt, confirmed), /approved locations/);
+  variation.present_at_location_ids = preview.locationIds;
+  confirmed.present_at_all_locations = true;
+  assert.throws(() => creationLinks(preview, receipt, confirmed), /approved locations/);
+});
 test("links require matching IDs, parent, names, SKUs and confirmed frozen prices", () => {
   const preview = previewFor(product, packages);
   const confirmed = structuredClone(squareCreationRequest(preview, "key").object);

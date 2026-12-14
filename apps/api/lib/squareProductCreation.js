@@ -78,7 +78,9 @@ export function buildSquareCreationPreview(source, packages, metaByPackageId = n
 }
 
 export function squareCreationRequest(preview, id) {
-  const availability = { present_at_all_locations: true };
+  const availability = preview.locationIds
+    ? { present_at_all_locations: false, present_at_location_ids: preview.locationIds }
+    : { present_at_all_locations: true };
   const itemId = `#product-${preview.productId}`;
   return { idempotency_key: id, object: { type: "ITEM", id: itemId, ...availability, item_data: {
     name: preview.productName, product_type: "REGULAR",
@@ -92,7 +94,7 @@ export function squareCreationRequest(preview, id) {
   } } };
 }
 
-async function loadPreview(productId) {
+async function loadPreview(productId, locationIds) {
   const [[row]] = await getPool().query(`SELECT p.id AS productId, p.name AS productName, p.is_deleted AS isDeleted,
     p.vendor_id AS vendorId, v.name AS vendorName, c.name AS categoryName,
     v.price_list_markup AS vendorPriceListMarkup, v.source_multiplier AS vendorSourceMultiplier,
@@ -116,7 +118,16 @@ async function loadPreview(productId) {
   const preview = buildSquareCreationPreview({ ...row, enterpriseRevision, profile: row, vendor: { id: row.vendorId, name: row.vendorName,
     priceListMarkup: row.vendorPriceListMarkup, sourceMultiplier: row.vendorSourceMultiplier,
     guestMarkup: row.vendorGuestMarkup, memberMarkup: row.vendorMemberMarkup } }, packagesByProductId.get(productId) || [], metaByPackageId, units);
-  return { ...preview, squareCategory: await squareCategoryForCreation(productId) };
+  const squareCategory = await squareCategoryForCreation(productId);
+  if (locationIds === undefined) return { ...preview, squareCategory };
+  if (!Array.isArray(locationIds) || !locationIds.length || locationIds.some(id => typeof id !== 'string' || !id)) {
+    throw fail('Choose at least one valid Square location.', 400);
+  }
+  const ids = [...new Set(locationIds)].sort();
+  const { locations } = await fetchSquare('/v2/locations');
+  const active = new Set((locations || []).filter(location => location.status === 'ACTIVE').map(location => location.id));
+  if (ids.some(id => !active.has(id))) throw fail('One or more selected Square locations are unavailable.');
+  return { ...preview, presentAtAllLocations: false, locationIds: ids, squareCategory };
 }
 async function requireUnlinked(productId, connection = getPool()) {
   const [links] = await connection.query("SELECT package_id FROM square_variation_links WHERE product_id=?", [productId]);
@@ -144,7 +155,7 @@ export async function getSquareProductCreation(productId) {
   return saved ? view(saved) : null;
 }
 
-export async function previewSquareProductCreation(productId, userId) {
+export async function previewSquareProductCreation(productId, userId, { locationIds } = {}) {
   if (!Number.isSafeInteger(productId) || productId <= 0) throw fail("A valid product is required.", 400);
   await ensureSchema();
   // Serialize creates across products so two local products cannot race the same name/SKU check.
@@ -153,7 +164,7 @@ export async function previewSquareProductCreation(productId, userId) {
     // An uncertain or successful request always wins over a new preview, even after unlinking.
     if (saved && ["sending", "created", "completed"].includes(saved.status)) return view(saved);
     const target = targetHash();
-    const preview = await loadPreview(productId);
+    const preview = await loadPreview(productId, locationIds);
     await requireUnlinked(productId);
     await requireNoDuplicate(preview);
     if (saved?.status === "draft" && saved.target_hash === target && JSON.stringify(parse(saved.preview_json)) === JSON.stringify(preview)) return view(saved);
@@ -181,6 +192,10 @@ export function creationLinks(preview, result, confirmed) {
   if (preview.presentAtAllLocations && [confirmed, ...variations].some(object =>
     object.present_at_all_locations !== true || object.absent_at_location_ids?.length)) {
     throw fail("Square has not confirmed availability at all locations. Review the item’s location settings before finishing its links.");
+  }
+  if (preview.locationIds && [confirmed, ...variations].some(object =>
+    object.present_at_all_locations !== false || !same([...(object.present_at_location_ids || [])].sort(), preview.locationIds))) {
+    throw fail('Square has not confirmed availability at the approved locations. Retry confirmation of the same item.');
   }
   return preview.variations.map(row => {
     const variationId = mappings.get(`#package-${row.packageId}`);
@@ -211,7 +226,7 @@ export async function applySquareProductCreation(id, userId) {
     try {
       if (saved.status === "rejected") throw fail("Square rejected this request. Open Create in Square again for a new preview.");
       if (saved.status === "draft") {
-        if (JSON.stringify(await loadPreview(saved.product_id)) !== JSON.stringify(preview)) throw fail("Product details or creation settings changed. Open Create in Square again to review them.");
+        if (JSON.stringify(await loadPreview(saved.product_id, preview.locationIds)) !== JSON.stringify(preview)) throw fail("Product details or creation settings changed. Open Create in Square again to review them.");
         await requireUnlinked(saved.product_id);
         await requireNoDuplicate(preview);
         await connection.query("UPDATE square_product_creations SET status='sending',approved_by=?,last_error=NULL,updated_at=UTC_TIMESTAMP() WHERE id=?", [userId || null, id]);
