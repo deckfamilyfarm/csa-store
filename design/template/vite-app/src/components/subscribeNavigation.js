@@ -5,7 +5,7 @@ export function subscriptionStoreUrl() {
   return "https://fullfarmcsa.deckfamilyfarm.com/";
 }
 
-export function isLocalHost() {
+function isLocalHost() {
   if (typeof window === "undefined") return false;
   const host = window.location.hostname.toLowerCase();
   return host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "[::1]";
@@ -33,7 +33,7 @@ export function getMerchandiseHostUrl() {
 }
 
 export function getNewsletterMenuUrl() {
-  return isLocalHost() ? localPath("/newsletter/") : "https://www.deckfamilyfarm.com/blog";
+  return isLocalHost() ? localPath("/newsletter/") : "https://newsletter.deckfamilyfarm.com/";
 }
 
 export function getFarmHomeUrl() {

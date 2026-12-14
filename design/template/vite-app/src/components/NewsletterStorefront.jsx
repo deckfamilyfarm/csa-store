@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { fetchNewsletter, newsletterBase, newsletterDate, newsletterUrl, publicNewsletterImage } from '../newsletterApi.js';
 import { DeckPageHeader } from './DeckPageHeader.jsx';
 import { NewsletterArticle } from './NewsletterArticle.jsx';
-import { buildSubscribeNavLinks, getFarmHomeUrl, getSubscribeHostUrl, isLocalHost } from './subscribeNavigation.js';
+import { SubscribeFooter } from './SubscribeFooter.jsx';
+import { buildSubscribeNavLinks, getFarmHomeUrl, getSubscribeHostUrl } from './subscribeNavigation.js';
 import './newsletter.css';
 
 function routeFor(location) {
@@ -25,29 +26,15 @@ function routeFor(location) {
 }
 
 function NewsletterHeader({ kind }) {
-  const sections = <nav className="newsletter-section-nav newsletter-frame" aria-label="Newsletter and blog">
-    <a href={newsletterUrl('issue')} aria-current={kind === 'issue' ? 'page' : undefined}>Newsletter Archive</a>
-    <a href={newsletterUrl('blog')} aria-current={kind === 'blog' ? 'page' : undefined}>Blog Entries</a>
-  </nav>;
-  if (isLocalHost()) {
-    return <>
-      <DeckPageHeader homeHref={getFarmHomeUrl()} navLinks={buildSubscribeNavLinks({ newsletterCurrent: true })} />
-      <div className="newsletter-header">{sections}</div>
-    </>;
-  }
-  return <header className="newsletter-header">
-    <div className="newsletter-frame newsletter-header-inner">
-      <a href={newsletterUrl('issue')} className="newsletter-brand">
-        <img src="/images/subscribe-footer-logo.avif" alt="" width="46" height="46" />
-        <span>Deck Family Farm</span>
-      </a>
-      <nav aria-label="Farm links">
-        <a href={getFarmHomeUrl()}>Farm website</a>
-        <a className="newsletter-subscribe" href={getSubscribeHostUrl()}>Full Farm CSA <span aria-hidden="true">↗</span></a>
+  return <>
+    <DeckPageHeader homeHref={getFarmHomeUrl()} navLinks={buildSubscribeNavLinks({ newsletterCurrent: true })} />
+    <div className="newsletter-header">
+      <nav className="container newsletter-section-nav" aria-label="Newsletter and blog">
+        <a href={newsletterUrl('issue')} aria-current={kind === 'issue' ? 'page' : undefined}>Newsletter Archive</a>
+        <a href={newsletterUrl('blog')} aria-current={kind === 'blog' ? 'page' : undefined}>Blog Entries</a>
       </nav>
     </div>
-    {sections}
-  </header>;
+  </>;
 }
 
 function IssueList({ entries }) {
@@ -113,11 +100,13 @@ export function NewsletterStorefront() {
     document.title = `${data?.entry?.title || title} | Deck Family Farm`;
   }, [data, title]);
 
-  return <div className="newsletter-site">
+  const liabilityUrl = slug => new URL(`/liability/${slug}`, getSubscribeHostUrl()).href;
+
+  return <div className="subscribe-page newsletter-site">
     <NewsletterHeader kind={kind} />
     <main id="newsletter-main">
       {!slug && !invalid && <div className={`newsletter-hero newsletter-hero-${kind}`}>
-        <div className="newsletter-frame newsletter-hero-copy">
+        <div className="container newsletter-hero-copy">
           <h1>{title}</h1>
           <p>{kind === 'issue' ? 'Past issues of the Full Farm CSA newsletter.' : 'Stories, recipes, and updates from Deck Family Farm.'}</p>
         </div>
@@ -144,8 +133,10 @@ export function NewsletterStorefront() {
           </>}
       </div>
     </main>
-    <footer className="newsletter-footer">
-      <div className="newsletter-frame"><a href={getFarmHomeUrl()}>Deck Family Farm</a><span>Junction City, Oregon</span></div>
-    </footer>
+    <SubscribeFooter
+      visitorLiabilityReleaseUrl={liabilityUrl('visitor')}
+      horseLiabilityReleaseUrl={liabilityUrl('horse')}
+      firearmLiabilityReleaseUrl={liabilityUrl('firearm')}
+    />
   </div>;
 }
