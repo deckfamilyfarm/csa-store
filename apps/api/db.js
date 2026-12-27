@@ -120,6 +120,7 @@ const SUBSCRIBER_CAPTURE_TABLE_STATEMENTS = [
       first_name VARCHAR(255) NOT NULL,
       last_name VARCHAR(255) NOT NULL,
       email VARCHAR(255) NOT NULL,
+      newsletter_signup_status VARCHAR(32),
       phone VARCHAR(64),
       country VARCHAR(128),
       address_line_1 VARCHAR(255),
@@ -330,6 +331,11 @@ const SUBSCRIBER_CAPTURE_COLUMN_STATEMENTS = [
     tableName: "subscribe_leads",
     columnName: "referrer_url",
     definition: "referrer_url VARCHAR(2048)"
+  },
+  {
+    tableName: "subscribe_leads",
+    columnName: "newsletter_signup_status",
+    definition: "newsletter_signup_status VARCHAR(32)"
   }
 ];
 

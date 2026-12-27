@@ -54,6 +54,7 @@ import {
   sendSubscribeLeadFollowupEmail
 } from "../lib/email.js";
 import { createSignedLiabilityRelease } from "../lib/liabilityReleases.js";
+import { requestSubscribeNewsletter } from "../lib/subscribeNewsletter.js";
 import { buildDropSitePerformancePayload } from "../lib/dropSitePerformance.js";
 import {
   computeNextBillingDate,
@@ -2420,6 +2421,7 @@ router.post("/subscribe", async (req, res) => {
     const firstName = cleanString(payload.firstName);
     const lastName = cleanString(payload.lastName);
     const email = cleanString(payload.email);
+    const newsletterOptIn = payload.newsletterOptIn === true;
     const phone = cleanString(payload.phone, 64);
     const addressLine1 = cleanString(payload.addressLine1);
     const city = cleanString(payload.city);
@@ -2526,6 +2528,7 @@ router.post("/subscribe", async (req, res) => {
       firstName,
       lastName,
       email,
+      newsletterSignupStatus: newsletterOptIn ? "requested" : null,
       phone,
       country: cleanOptionalString(payload.country, 128),
       addressLine1,
@@ -2758,8 +2761,27 @@ router.post("/subscribe", async (req, res) => {
       console.warn("Subscribe lead follow-up email skipped:", error.message);
     });
 
+    let newsletterSignup;
+    if (newsletterOptIn) {
+      let signupStatus;
+      try {
+        signupStatus = await requestSubscribeNewsletter(email);
+      } catch {
+        signupStatus = "unavailable";
+        console.warn("Subscription newsletter signup could not be confirmed for lead", subscribeLeadId);
+      }
+      await db.update(subscribeLeads)
+        .set({ newsletterSignupStatus: signupStatus })
+        .where(eq(subscribeLeads.id, subscribeLeadId))
+        .catch(() => console.warn("Subscription newsletter status save failed for lead", subscribeLeadId));
+
+      // Existing list membership and suppression are private.
+      newsletterSignup = signupStatus === "unavailable" ? "unavailable" : "received";
+    }
+
     res.json({
       ok: true,
+      newsletterSignup,
       liabilityAgreementRecordUrl,
       addressInsights,
       token: activation?.token,

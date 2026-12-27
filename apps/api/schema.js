@@ -295,6 +295,7 @@ export const subscribeLeads = mysqlTable(
     firstName: varchar("first_name", { length: 255 }).notNull(),
     lastName: varchar("last_name", { length: 255 }).notNull(),
     email: varchar("email", { length: 255 }).notNull(),
+    newsletterSignupStatus: varchar("newsletter_signup_status", { length: 32 }),
     phone: varchar("phone", { length: 64 }),
     country: varchar("country", { length: 128 }),
     addressLine1: varchar("address_line_1", { length: 255 }),

@@ -7,7 +7,9 @@ import {
 import {
   importPublishedNewsletter, newsletterSourceExists, readNewsletterImage, repairPublishedWixBody, storeNewsletterImage
 } from './newsletterStore.js';
+import { brevoNewsletterList } from './subscribeNewsletter.js';
 
+export { brevoNewsletterList };
 export const wixOrigin = 'https://www.deckfamilyfarm.com';
 const wixSitemap = `${wixOrigin}/blog-posts-sitemap.xml`;
 const wixBlogPath = '/farm-blog-archive';
@@ -16,7 +18,6 @@ const wixTopics = new Map([
   ['recipies', 'Recipes'], ['policies-and-procedures', 'Policies']
 ]);
 const brevoApi = 'https://api.brevo.com/v3';
-export const brevoNewsletterList = 'Full Farm Confirmed Subscribers';
 const documentLimit = 9 * 1024 * 1024;
 
 function webUrl(input, base) {

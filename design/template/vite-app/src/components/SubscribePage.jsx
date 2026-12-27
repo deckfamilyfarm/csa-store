@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { fetchSubscribeAddressInsights, submitSubscribeLead, trackMarketingEvent } from "../api.js";
 import { getSiteContentValue } from "../siteContent.js";
+import { hostedUrl as newsletterSignupUrl } from "../newsletterSignup.js";
 import { SUBSCRIBE_PARTNERS } from "../data/subscribePartners.js";
 import {
   MEMBER_PORTAL_LINK_ENABLED,
@@ -333,6 +334,7 @@ function buildInitialForm(dropSites = []) {
     selectedDropSite: "",
     hasCurrentSnapEbtCard: false,
     isFarmEmployee: false,
+    newsletterOptIn: false,
     notes: "",
     liabilityAgreementAccepted: false,
     liabilityAgreementSignerName: "",
@@ -1029,15 +1031,19 @@ export function SubscribePage({
         queryString: marketingQueryString
       });
       setAddressInsights(response?.addressInsights || addressInsights);
+      const newsletterSignup = leadForm.newsletterOptIn
+        ? response?.newsletterSignup || "unavailable"
+        : null;
+      setStatus({ submitting: false, success: true, error: "", newsletterSignup });
       if (SUBSCRIBE_PORTAL_ONBOARDING_ENABLED && response?.token) {
         window.localStorage.setItem("userToken", response.token);
-        setStatus({ submitting: false, success: true, error: "" });
-        window.setTimeout(() => {
-          window.location.href = portalAccountUrl;
-        }, 0);
-        return;
+        if (!newsletterSignup) {
+          window.setTimeout(() => {
+            window.location.href = portalAccountUrl;
+          }, 0);
+          return;
+        }
       }
-      setStatus({ submitting: false, success: true, error: "" });
       window.setTimeout(() => {
         formCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 0);
@@ -1196,6 +1202,17 @@ export function SubscribePage({
                       next steps for setting up your membership manually.
                     </p>
                   )}
+                  {status.newsletterSignup === "received" ? (
+                    <p>If your mailing-list signup needs confirmation, check your inbox for an email from Full Farm CSA.</p>
+                  ) : null}
+                  {status.newsletterSignup === "unavailable" ? (
+                    <p>
+                      We couldn’t confirm your mailing-list request.
+                      {newsletterSignupUrl ? (
+                        <> You can also <a href={newsletterSignupUrl}>sign up for Full Farm CSA emails</a>.</>
+                      ) : null}
+                    </p>
+                  ) : null}
                   <div className="button-row">
                     <button
                       className="button alt"
@@ -1491,6 +1508,15 @@ export function SubscribePage({
                   <div ref={formStatusRef}>
                     {status.error ? <div className="small subscribe-error">{status.error}</div> : null}
                   </div>
+
+                  <label className="subscribe-agreement-check">
+                    <input
+                      type="checkbox"
+                      checked={form.newsletterOptIn}
+                      onChange={(event) => updateField("newsletterOptIn", event.target.checked)}
+                    />
+                    <span>Yes, email me Full Farm CSA newsletters, farm updates, and reminders (optional).</span>
+                  </label>
 
                   <div className="button-row">
                     <button className="button" type="submit" disabled={status.submitting}>

@@ -80,6 +80,10 @@ To replace the form, use the new form’s **Share** step to set both public Vite
 
 Set either variable to an empty string to hide the signup section and footer link for that build. The URLs are public and are shipped in the frontend bundle. The form requires no API key. After rebuilding, open the signup section from the footer and test both the embed and the hosted link on a phone and desktop. Use a test address to verify it joins the selected Brevo list only after confirming its email.
 
+The CSA membership application also offers an unchecked mailing-list opt-in. To enable its confirmation emails, set `BREVO_API_KEY`, `BREVO_NEWSLETTER_LIST_ID=109`, and `BREVO_NEWSLETTER_DOI_TEMPLATE_ID` in the API environment. Use the ID of an active Brevo double opt-in template with a confirmation link that uses `{{ params.DOIurl }}`. On deployment, submit a test application with the box checked and verify in Brevo that the address joins Full Farm Confirmed Subscribers after confirmation. Submit another with the box unchecked and verify it receives only the application follow-up.
+
+The application is saved before contacting Brevo. If Brevo is unavailable, the confirmation page offers the hosted signup form when configured. The lead’s `newsletter_signup_status` records the outcome of the signup request. A confirmation request records Brevo’s acceptance of the request, with final list membership tracked in Brevo.
+
 Temporary portal toggles
 - By default, the subscribe page is in lightweight lead-capture mode: it gathers contact, address, plan, pickup/delivery, notes, and the signed agreement, then logs the lead without public portal onboarding.
 - Subscription request emails go to the submitted email address, include a `What you submitted` detail section, use `SUBSCRIBE_LEAD_FROM` if set, and always Bcc `fullfarmcsa@deckfamilyfarm.com` plus any `SUBSCRIBE_LEAD_NOTIFY_TO_BCC`, `SUBSCRIBE_LEAD_NOTIFY_TO`, or `SUBSCRIBE_NOTIFY_TO` values.
