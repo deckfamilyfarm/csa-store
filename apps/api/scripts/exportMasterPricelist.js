@@ -70,6 +70,8 @@ const SIMPLE_PRICE_COLUMN_NAMES = [
   "id"
 ];
 const INTRO_NOTE_ROW_INDEX = 14;
+const RECENT_PRICE_COLOR = { red: 1, green: 0.949, blue: 0.6 };
+const OUT_OF_STOCK_COLOR = { red: 1, green: 0.749, blue: 0.502 };
 const COLUMN_INDEX_BY_NAME = new Map(ORDERED_COLUMN_NAMES.map((name, index) => [name, index]));
 const PRICE_SHEET_CURRENCY_COLUMNS = [
   "retailSalesPrice",
@@ -149,8 +151,9 @@ export function buildSimplePricelistValues(sheetValues, sourceSheetName) {
       return `=IF(${reference}="","",${reference})`;
     }))
   ];
-  Object.defineProperty(values, "highlightedRowIndices", {
-    value: sheetValues.highlightedRowIndices || []
+  Object.defineProperties(values, {
+    highlightedRowIndices: { value: sheetValues.highlightedRowIndices || [] },
+    outOfStockRowIndices: { value: sheetValues.outOfStockRowIndices || [] }
   });
   return values;
 }
@@ -236,7 +239,7 @@ function buildIntroductionValues(metadata) {
     ["Vendor filter", metadata.vendorSummary],
     [],
     ["Notes"],
-    ["Highlight note", "Rows highlighted in yellow show products with price changes in the last 2 weeks."],
+    ["Highlight note", "Orange rows have Stock on Farm set to No. Yellow rows have price changes in the last 2 weeks. Orange takes precedence when both apply."],
     ["retailSalesPrice", "Saved Square unit price, or FF unit price for products not sold in Square; legacy retail for unmigrated products"],
     ["FFCSAFactor", "FFCSA factor used only in the FFCSA online-store purchase price formula"],
     ["avgWeightUsed", "For weight-based products, the sheet uses the average of lowest_weight and highest_weight"],
@@ -514,13 +517,14 @@ async function formatGooglePricelistColumns({
   });
 }
 
-async function formatGoogleSheetHighlightedRows({
+export async function formatGoogleSheetHighlightedRows({
   accessToken,
   spreadsheetId,
   sheetName,
   columnCount,
   rowCount,
-  highlightedRowIndices = []
+  highlightedRowIndices = [],
+  outOfStockRowIndices = []
 }) {
   const sheetInfo = await getGoogleSheetInfo({ accessToken, spreadsheetId, sheetName });
   const { sheetId } = sheetInfo;
@@ -561,8 +565,12 @@ async function formatGoogleSheetHighlightedRows({
     });
   }
 
-  highlightedRowIndices.forEach((rowIndex) => {
-    if (!Number.isFinite(rowIndex) || rowIndex < 1 || rowIndex >= safeRowCount) return;
+  const rowColors = new Map(highlightedRowIndices.map((rowIndex) => [rowIndex, RECENT_PRICE_COLOR]));
+  for (const rowIndex of outOfStockRowIndices) {
+    rowColors.set(rowIndex, OUT_OF_STOCK_COLOR);
+  }
+  for (const [rowIndex, backgroundColor] of rowColors) {
+    if (!Number.isInteger(rowIndex) || rowIndex < 1 || rowIndex >= safeRowCount) continue;
     requests.push({
       repeatCell: {
         range: {
@@ -574,17 +582,13 @@ async function formatGoogleSheetHighlightedRows({
         },
         cell: {
           userEnteredFormat: {
-            backgroundColor: {
-              red: 1,
-              green: 0.949,
-              blue: 0.6
-            }
+            backgroundColor
           }
         },
         fields: "userEnteredFormat.backgroundColor"
       }
     });
-  });
+  }
 
   if (!requests.length) return;
 
@@ -749,7 +753,8 @@ async function syncPricelistToGoogleSheet(sheetValues, introductionValues) {
     sheetName,
     columnCount: priceSheetUpdate.columnCount,
     rowCount: priceSheetUpdate.rowCount,
-    highlightedRowIndices: sheetValues.highlightedRowIndices || []
+    highlightedRowIndices: sheetValues.highlightedRowIndices,
+    outOfStockRowIndices: sheetValues.outOfStockRowIndices
   });
   console.log(`Google Sheet updated: ${spreadsheetId} (${sheetName})`);
 
@@ -772,7 +777,8 @@ async function syncPricelistToGoogleSheet(sheetValues, introductionValues) {
   await formatGoogleSheetHighlightedRows({
     accessToken, spreadsheetId, sheetName: simpleSheetUpdate.sheetName,
     columnCount: simpleSheetUpdate.columnCount, rowCount: simpleSheetUpdate.rowCount,
-    highlightedRowIndices: simpleValues.highlightedRowIndices
+    highlightedRowIndices: simpleValues.highlightedRowIndices,
+    outOfStockRowIndices: simpleValues.outOfStockRowIndices
   });
   await formatSimplePricelistLayout({
     accessToken, spreadsheetId, sheetName: simpleSheetUpdate.sheetName,
@@ -892,6 +898,7 @@ export function buildPricelistSheetValues({
 
   const sheetValues = [ORDERED_COLUMN_NAMES];
   const highlightedRowIndices = [];
+  const outOfStockRowIndices = [];
 
   for (const product of filteredProducts) {
     const productId = Number(product.id);
@@ -998,16 +1005,18 @@ export function buildPricelistSheetValues({
       highlightedRowIndices.push(sheetValues.length);
     }
 
+    if (product.stockOnFarm === 0 || product.stockOnFarm === false) {
+      outOfStockRowIndices.push(sheetValues.length);
+    }
+
     sheetValues.push(
       ORDERED_COLUMN_NAMES.map((column) => toSheetValue(rowValues[column]))
     );
   }
 
-  Object.defineProperty(sheetValues, "highlightedRowIndices", {
-    value: highlightedRowIndices,
-    enumerable: false,
-    configurable: false,
-    writable: false
+  Object.defineProperties(sheetValues, {
+    highlightedRowIndices: { value: highlightedRowIndices },
+    outOfStockRowIndices: { value: outOfStockRowIndices }
   });
 
   return {
@@ -1055,6 +1064,7 @@ export async function exportMasterPricelist({
       vendorNames,
       rowCount,
       highlightedRowCount,
+      outOfStockRowCount: sheetValues.outOfStockRowIndices.length,
       sampleRows: sheetValues.slice(0, 6),
       simpleSampleRows: buildSimplePricelistValues(sheetValues, tabName).slice(0, 6)
     };
@@ -1070,6 +1080,7 @@ export async function exportMasterPricelist({
     vendorNames,
     rowCount,
     highlightedRowCount,
+    outOfStockRowCount: sheetValues.outOfStockRowIndices.length,
     publishedAt: publishedAt.toISOString(),
     ...getPricelistPublishWeek(publishedAt)
   };
@@ -1109,7 +1120,7 @@ async function main() {
     return;
   }
 
-  console.log(`Exported ${summary.rowCount} rows to Google Sheets.`);
+  console.log(`Exported ${summary.rowCount} rows to Google Sheets. Highlighted ${summary.outOfStockRowCount} out-of-stock rows in orange.`);
 }
 
 const isDirectExecution =

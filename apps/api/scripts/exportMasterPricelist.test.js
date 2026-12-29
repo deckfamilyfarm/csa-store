@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   buildPricelistSheetValues,
   buildSimplePricelistValues,
+  formatGoogleSheetHighlightedRows,
   updateGoogleSheet
 } from "./exportMasterPricelist.js";
 
@@ -106,6 +107,53 @@ test("a Google export with no matching vendors stays empty", () => {
   assert.equal(result.rowCount, 0);
   assert.deepEqual(result.vendorNames, []);
   assert.equal(result.sheetValues.length, 1);
+});
+
+test("both price tabs highlight saved on-farm No in orange before recent price changes", async (t) => {
+  const { sheetValues } = buildPricelistSheetValues(pricingFixture({
+    productRows: [
+      { id: 1, name: "Unknown", stockOnFarm: null, inventory: 0 },
+      { id: 2, name: "In stock", stockOnFarm: 1, inventory: 0 },
+      { id: 3, name: "Out of stock", stockOnFarm: 0, inventory: 10 },
+      { id: 4, name: "Available", stockOnFarm: true },
+      { id: 5, name: "Unavailable", stockOnFarm: false }
+    ].map((row) => ({ ...row, vendorId: 1, categoryId: 1 })),
+    profileRows: [2, 3].map((productId) => ({ productId, priceChangedAt: new Date().toISOString() }))
+  }));
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (_url, options = {}) => {
+    if (options.method === "POST") {
+      requests.push(JSON.parse(options.body).requests.map(({ repeatCell }) => repeatCell));
+    }
+    return { ok: true, json: async () => ({ sheets: ["prices", "simple prices"].map((title, sheetId) => ({
+      properties: { title, sheetId, gridProperties: { rowCount: 100, columnCount: 26 } }
+    })) }) };
+  });
+
+  const tabs = [["prices", sheetValues], ["simple prices", buildSimplePricelistValues(sheetValues, "prices")]];
+  for (const [sheetName, values] of tabs) {
+    await formatGoogleSheetHighlightedRows({
+      accessToken: "test-token", spreadsheetId: "test-sheet", sheetName,
+      columnCount: values[0].length, rowCount: values.length,
+      highlightedRowIndices: values.highlightedRowIndices,
+      outOfStockRowIndices: values.outOfStockRowIndices
+    });
+  }
+
+  assert.equal(requests.length, 2);
+  for (const [sheetId, [reset, ...highlights]] of requests.entries()) {
+    assert.deepEqual(reset.range, {
+      sheetId, startRowIndex: 1, endRowIndex: 100, startColumnIndex: 0, endColumnIndex: 26
+    });
+    assert.deepEqual(reset.cell.userEnteredFormat.backgroundColor, { red: 1, green: 1, blue: 1 });
+    assert.deepEqual(highlights.map(({ range, cell }) => [
+      range.startRowIndex, cell.userEnteredFormat.backgroundColor
+    ]), [
+      [2, { red: 1, green: 0.949, blue: 0.6 }],
+      [3, { red: 1, green: 0.749, blue: 0.502 }],
+      [4, { red: 1, green: 0.749, blue: 0.502 }]
+    ]);
+  }
 });
 
 test("ended sales override stale profile sales and clear all sale-only cells", () => {
