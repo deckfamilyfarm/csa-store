@@ -2448,7 +2448,7 @@ export function AdminPanel({ onCatalogRefresh, onSiteContentRefresh, sessionTarg
           : "No matching vendors";
       const highlightedRowCount = Number(response.highlightedRowCount || 0);
       const highlightSummary = highlightedRowCount
-        ? ` ${highlightedRowCount} row${highlightedRowCount === 1 ? "" : "s"} highlighted in yellow.`
+        ? ` ${highlightedRowCount} row${highlightedRowCount === 1 ? "" : "s"} highlighted in orange for on-farm stockouts.`
         : "";
       setMessage(
         `Google pricelist updated with ${response.rowCount || 0} rows: ${vendorSummary}.${highlightSummary}`
