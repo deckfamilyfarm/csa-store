@@ -17,7 +17,7 @@ const columns = [
 
 test("simple prices uses source results for calculated prices with ID last", () => {
   const source = [columns, [42], [43]];
-  source.highlightedRowIndices = [2];
+  source.outOfStockRowIndices = [2];
   const values = buildSimplePricelistValues(source, "Prices");
   assert.deepEqual(values[0], [
     "category", "vendor", "productName", "retailSalesPrice", "dff_unit_of_measure",
@@ -29,7 +29,7 @@ test("simple prices uses source results for calculated prices with ID last", () 
   assert.equal(values[1][8], '=IF(\'Prices\'!$M$2="","",\'Prices\'!$M$2)');
   assert.equal(values[2][9], '=IF(\'Prices\'!$T$3="","",\'Prices\'!$T$3)');
   assert.equal(values[1][10], '=IF(\'Prices\'!$A$2="","",\'Prices\'!$A$2)');
-  assert.deepEqual(values.highlightedRowIndices, [2]);
+  assert.deepEqual(values.outOfStockRowIndices, [2]);
   assert.deepEqual(source[1], [42]);
 });
 
@@ -109,7 +109,7 @@ test("a Google export with no matching vendors stays empty", () => {
   assert.equal(result.sheetValues.length, 1);
 });
 
-test("both price tabs highlight saved on-farm No in orange before recent price changes", async (t) => {
+test("both price tabs highlight only saved on-farm No, regardless of recent price changes", async (t) => {
   const { sheetValues } = buildPricelistSheetValues(pricingFixture({
     productRows: [
       { id: 1, name: "Unknown", stockOnFarm: null, inventory: 0 },
@@ -135,7 +135,6 @@ test("both price tabs highlight saved on-farm No in orange before recent price c
     await formatGoogleSheetHighlightedRows({
       accessToken: "test-token", spreadsheetId: "test-sheet", sheetName,
       columnCount: values[0].length, rowCount: values.length,
-      highlightedRowIndices: values.highlightedRowIndices,
       outOfStockRowIndices: values.outOfStockRowIndices
     });
   }
@@ -149,7 +148,6 @@ test("both price tabs highlight saved on-farm No in orange before recent price c
     assert.deepEqual(highlights.map(({ range, cell }) => [
       range.startRowIndex, cell.userEnteredFormat.backgroundColor
     ]), [
-      [2, { red: 1, green: 0.949, blue: 0.6 }],
       [3, { red: 1, green: 0.749, blue: 0.502 }],
       [4, { red: 1, green: 0.749, blue: 0.502 }]
     ]);
