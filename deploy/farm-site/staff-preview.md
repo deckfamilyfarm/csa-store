@@ -18,3 +18,7 @@ Alternatively, use `preview.willamettevalleypastures.com` as the sole test hostn
 Add each selected hostname individually under **App Platform → Networking → Domains**. Add the CNAME value shown by DigitalOcean at the current DNS provider and wait for HTTPS to activate. Add each origin to `FARM_STAFF_PREVIEW_ORIGIN` as a comma-separated HTTPS list. Include the main review hostname in both `FARM_PREVIEW_HOST` and `VITE_FARM_PREVIEW_HOST` to serve the farm homepage and apply its URL map. Sessions are scoped to the hostname, so the path-based links on one hostname avoid repeated login prompts. Existing public DNS records and mail settings are independent of these new records.
 
 At the end of the review, restore the synthetic app spec and remove the connected runtime secrets. Remove the database login and test DNS records after confirming they are dedicated to this preview.
+
+## Read-only site review
+
+For a review without store writes, build with `VITE_FARM_STAFF_VIEW_ONLY=true` and run `node apps/api/farmReadOnlyPreview.js`. It uses the current CSA staff sign-in and reads published content from the existing site APIs. The event reader needs only `SELECT` on `slug` and `published` in `store.farm_events`, with verified TLS. Event photos stored in the event editor are outside this reader's access. The `/admin` link opens the live admin site with its own sign-in.
