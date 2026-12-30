@@ -52,7 +52,7 @@ function getCurrentPagePath() {
 }
 
 export function trackGoogleAnalyticsPageView({ title } = {}) {
-  if (typeof window === "undefined" || !ensureGoogleAnalyticsBaseCode()) return;
+  if (import.meta.env?.VITE_FARM_STAFF_VIEW_ONLY === 'true' || typeof window === "undefined" || !ensureGoogleAnalyticsBaseCode()) return;
 
   const trackedPageViews =
     window.__csaGoogleAnalyticsTrackedPageViews ||
