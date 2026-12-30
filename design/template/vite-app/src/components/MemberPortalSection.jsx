@@ -106,15 +106,10 @@ function getLedgerEntryNote(entry) {
   return String(entry?.metadata?.note || entry?.metadata?.description || "").trim();
 }
 
-function memberPortalStoreUrl() {
-  return "https://fullfarmcsa.deckfamilyfarm.com/";
-}
-
 export function MemberPortalSection({
   token,
   user,
   onLogout,
-  subscribeUrl = "",
   adminUrl = "",
   canAccessAdmin = false
 }) {
@@ -130,23 +125,6 @@ export function MemberPortalSection({
   const [localLineCustomer, setLocalLineCustomer] = useState(null);
   const [localLineCredit, setLocalLineCredit] = useState(null);
   const [localLineActivityUpdatedAt, setLocalLineActivityUpdatedAt] = useState("");
-  const portalBaseHref = useMemo(() => {
-    return String(subscribeUrl || memberPortalStoreUrl()).replace(/#.*$/, "").replace(/\/+$/, "");
-  }, [subscribeUrl]);
-  const subscribeRouteUrl = useMemo(() => `${portalBaseHref}#/subscribe`, [portalBaseHref]);
-  const portalAccountUrl = useMemo(() => `${portalBaseHref}#/account`, [portalBaseHref]);
-  const portalNavLinks = useMemo(() => {
-    const links = [
-      { label: "Home", href: "https://www.deckfamilyfarm.com/" },
-      { label: "Subscribe", href: subscribeRouteUrl }
-    ];
-    if (MEMBER_PORTAL_LINK_ENABLED) {
-      links.push({ label: "Member Portal", href: portalAccountUrl });
-    }
-    links.push({ label: "Shop", href: memberPortalStoreUrl() });
-    return links;
-  }, [portalAccountUrl, subscribeRouteUrl]);
-
   const subscriptionForm = useMemo(
     () => ({
       planKey: portal?.subscription?.planKey || "forager",
@@ -679,7 +657,6 @@ export function MemberPortalSection({
   return (
     <div className="member-portal-shell" id="account">
       <DeckPageHeader
-        navLinks={portalNavLinks}
         authLabel={MEMBER_PORTAL_LINK_ENABLED ? "Log out" : ""}
         onAuthAction={MEMBER_PORTAL_LINK_ENABLED ? onLogout : null}
       />

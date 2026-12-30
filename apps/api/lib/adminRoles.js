@@ -1,5 +1,10 @@
 export const ADMIN_ROLE_DEFINITIONS = [
   {
+    key: 'event_editor',
+    label: 'Events Editor',
+    description: 'Create, edit, publish and unpublish public farm events.'
+  },
+  {
     key: 'blog_newsletter_editor',
     label: 'Blog/Newsletter Editor',
     description: 'Write and publish blog posts and manage the public newsletter archive.'

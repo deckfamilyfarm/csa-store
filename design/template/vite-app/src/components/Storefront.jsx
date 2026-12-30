@@ -854,7 +854,6 @@ export function Storefront() {
                 token={userToken}
                 user={user}
                 onLogout={handleLogout}
-                subscribeUrl={`${subscribeAppUrl}#/subscribe`}
                 storeUrl={currentStoreUrl}
                 adminUrl={`${subscribeAppUrl}#/admin`}
                 canAccessAdmin={isAdmin}

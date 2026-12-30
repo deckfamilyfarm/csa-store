@@ -73,12 +73,12 @@ export function storefrontEmailConfigured() {
   return Boolean(createTransporter() && getSenderAddress());
 }
 
-export async function sendOperationalEmail({ to, subject, text, html, messageId } = {}) {
+export async function sendOperationalEmail({ to, subject, text, html, messageId, replyTo } = {}) {
   const transporter = createTransporter();
   const from = getSenderAddress();
   if (!transporter || !from) throw new Error("Operational email delivery is not configured.");
   if (!to || !subject || !text) throw new Error("Operational email requires a recipient, subject, and text.");
-  return transporter.sendMail({ from, to, subject, text, ...(html ? { html } : {}), ...(messageId ? { messageId } : {}) });
+  return transporter.sendMail({ from, to, subject, text, ...(html ? { html } : {}), ...(messageId ? { messageId } : {}), ...(replyTo ? { replyTo } : {}) });
 }
 
 export async function sendStorefrontEmail(order) {

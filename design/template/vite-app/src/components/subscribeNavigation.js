@@ -1,14 +1,17 @@
+import { isFarmPreviewHost, isLocalStorefrontHost } from '../storefrontRouting.js';
+import { farmStaging } from '../farmStagingMode.js';
+
 export const DELIVERY_MAP_URL =
   "https://berkeleymapper.berkeley.edu/index.html?tabfile=https://raw.githubusercontent.com/jdeck88/ffcsa_scripts/refs/heads/main/localline/data/delivery_data.tsv&configfile=https://raw.githubusercontent.com/jdeck88/ffcsa_scripts/refs/heads/main/dropsite_maps/dropsites2.xml&pointDisplay=markers&hideLegendItems=true";
+export const PUBLIC_NEWSLETTER_URL = "https://newsletter.deckfamilyfarm.com/";
 
 export function subscriptionStoreUrl() {
-  return "https://fullfarmcsa.deckfamilyfarm.com/";
+  return farmStaging ? "/staging/catalog" : "https://fullfarmcsa.deckfamilyfarm.com/";
 }
 
 function isLocalHost() {
   if (typeof window === "undefined") return false;
-  const host = window.location.hostname.toLowerCase();
-  return host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "[::1]";
+  return isLocalStorefrontHost(window.location.hostname);
 }
 
 function localPath(path) {
@@ -17,6 +20,7 @@ function localPath(path) {
 }
 
 export function getSubscribeHostUrl() {
+  if (farmStaging) return localPath("/staging/catalog");
   return isLocalHost() ? localPath("/subscribe") : "https://subscribe.deckfamilyfarm.com/";
 }
 
@@ -33,22 +37,40 @@ export function getMerchandiseHostUrl() {
 }
 
 export function getNewsletterMenuUrl() {
-  return isLocalHost() ? localPath("/newsletter/") : "https://newsletter.deckfamilyfarm.com/";
+  if (farmStaging) return localPath("/newsletter/");
+  return isLocalHost() ? localPath("/newsletter/") : PUBLIC_NEWSLETTER_URL;
 }
 
 export function getFarmHomeUrl() {
-  return isLocalHost() ? localPath("/") : "https://www.deckfamilyfarm.com/";
+  if (isLocalHost()) return localPath("/farm");
+  return typeof window !== "undefined" && isFarmPreviewHost(window.location.hostname)
+    ? localPath("/") : "https://www.deckfamilyfarm.com/";
+}
+
+export function getFarmPageUrl(path) {
+  return isLocalHost() || (typeof window !== "undefined" && isFarmPreviewHost(window.location.hostname))
+    ? localPath(path) : `https://www.deckfamilyfarm.com${path}`;
 }
 
 export function buildSubscribeNavLinks({ newsletterCurrent = false } = {}) {
+  if (farmStaging) return [
+    { label: "Our Farm", children: [
+      { label: "About", href: getFarmPageUrl("/the-farm") },
+      { label: "Our Farmily", href: getFarmPageUrl("/the-farmily") },
+      { label: "Education", href: getFarmPageUrl("/intern-program") },
+      { label: "Farm Dogs", href: getFarmPageUrl("/dogs") }
+    ] },
+    { label: "Events", href: getFarmPageUrl("/events") },
+    { label: "Sample catalog", href: "/staging/catalog" }
+  ];
   return [
     {
       label: "Our Farm",
       children: [
-        { label: "About", href: "https://www.deckfamilyfarm.com/the-farm" },
-        { label: "Our Farmily", href: "https://www.deckfamilyfarm.com/the-farmily" },
-        { label: "Education", href: "https://www.deckfamilyfarm.com/intern-program" },
-        { label: "Farm Dogs", href: "https://www.deckfamilyfarm.com/dogs" }
+        { label: "About", href: getFarmPageUrl("/the-farm") },
+        { label: "Our Farmily", href: getFarmPageUrl("/the-farmily") },
+        { label: "Education", href: getFarmPageUrl("/intern-program") },
+        { label: "Farm Dogs", href: getFarmPageUrl("/dogs") }
       ]
     },
     {
@@ -59,7 +81,7 @@ export function buildSubscribeNavLinks({ newsletterCurrent = false } = {}) {
       ]
     },
     { label: "Newsletter", href: getNewsletterMenuUrl(), current: newsletterCurrent },
-    { label: "Events", href: "https://www.deckfamilyfarm.com/events" },
+    { label: "Events", href: getFarmPageUrl("/events") },
     {
       label: "Shop",
       children: [

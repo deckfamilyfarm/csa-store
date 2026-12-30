@@ -1,3 +1,32 @@
+import { farmStaging } from './farmStagingMode.js';
+
+export function isLocalStorefrontHost(host) {
+  return host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '[::1]';
+}
+
+export function isFarmPreviewHost(host) {
+  return farmStaging || Boolean(host && host === import.meta.env?.VITE_FARM_PREVIEW_HOST);
+}
+
+export function usesFarmHomepage(href) {
+  const url = new URL(href);
+  if (farmStaging) return /^\/(?:farm\/?)?$/.test(url.pathname);
+  // Leave existing hash-based app routes available, including staff and account recovery.
+  if (url.hash.startsWith('#/') || /^#(?:admin|account|reset-password|turkeys|merchandise|liability|subscribe|dropsites)(?:[/?]|$)/.test(url.hash) || url.searchParams.has('experience')) return false;
+  if (isLocalStorefrontHost(url.hostname)) return /^\/farm\/?$/.test(url.pathname);
+  return (url.hostname === 'www.deckfamilyfarm.com' || isFarmPreviewHost(url.hostname)) && url.pathname === '/';
+}
+
+export function usesFarmSiteCopy(href) {
+  const url = new URL(href);
+  if (url.hash.startsWith('#/')) return false;
+  if (url.hostname === 'www.deckfamilyfarm.com' || isFarmPreviewHost(url.hostname)) {
+    return /^\/(?:the-farm|the-farmily|intern-program|dogs|land-search|events|event-details\/[^/]+)\/?$/.test(url.pathname);
+  }
+  return isLocalStorefrontHost(url.hostname) &&
+    /^\/(?:the-farm|the-farmily|intern-program|dogs|events|land-search|one-more-step|test|turkey|blog)\/?$|^\/(?:event-details|product-page|profile|post|farm-blog-archive)(?:\/|$)/.test(url.pathname);
+}
+
 export function usesAdminPortal(href) {
   const url = new URL(href);
   const route = url.hash.replace(/^#\/?/, '').split('?')[0];

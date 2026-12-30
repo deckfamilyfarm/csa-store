@@ -12,7 +12,6 @@ import { SubscribeEmailSignup } from "./SubscribeEmailSignup.jsx";
 import { SubscribeFooter } from "./SubscribeFooter.jsx";
 import {
   DELIVERY_MAP_URL,
-  buildSubscribeNavLinks,
   getDropsitesHostUrl,
   subscriptionStoreUrl
 } from "./subscribeNavigation.js";
@@ -574,10 +573,6 @@ export function SubscribePage({
     () => buildLiabilityReleaseUrl("firearm", portalBaseHref),
     [portalBaseHref]
   );
-  const subscribeNavLinks = useMemo(
-    () => buildSubscribeNavLinks(),
-    []
-  );
   const siteOptions = useMemo(
     () =>
       dropSites
@@ -1064,7 +1059,6 @@ export function SubscribePage({
   return (
     <div className="subscribe-page">
       <DeckPageHeader
-        navLinks={subscribeNavLinks}
         authLabel={MEMBER_PORTAL_LINK_ENABLED ? (isLoggedIn ? "Log out" : "Log in") : ""}
         onAuthAction={MEMBER_PORTAL_LINK_ENABLED ? onAuthAction : null}
       />

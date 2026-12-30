@@ -3,7 +3,7 @@ import { getSiteContentValue } from "../siteContent.js";
 import { categoryLabel } from "../categoryLabel.js";
 import { DeckPageHeader } from "./DeckPageHeader.jsx";
 import { SubscribeFooter } from "./SubscribeFooter.jsx";
-import { getNewsletterMenuUrl, getTurkeyHostUrl, subscriptionStoreUrl } from './subscribeNavigation.js';
+import { getTurkeyHostUrl } from './subscribeNavigation.js';
 
 const DEFAULT_PRODUCT_IMAGE = "/images/subscribe-products.jpg";
 
@@ -187,49 +187,12 @@ export function HomeLandingPage({
   const horseLiabilityReleaseUrl = useMemo(() => buildLiabilityReleaseUrl("horse"), []);
   const firearmLiabilityReleaseUrl = useMemo(() => buildLiabilityReleaseUrl("firearm"), []);
 
-  const navLinks = useMemo(
-    () => [
-      {
-        label: "Our Farm",
-        children: [
-          { label: "About", href: "https://www.deckfamilyfarm.com/the-farm" },
-          { label: "Our Farmily", href: "https://www.deckfamilyfarm.com/the-farmily" },
-          { label: "Education", href: "https://www.deckfamilyfarm.com/intern-program" },
-          { label: "Farm Dogs", href: "https://www.deckfamilyfarm.com/dogs" }
-        ]
-      },
-      {
-        label: "Full Farm CSA",
-        children: [
-          { label: "Subscribe", href: subscribeUrl },
-          { label: "Plans", href: subscribeUrl },
-          { label: "Locations", href: "#pickup" },
-          { label: "Herdshare", href: subscribeUrl },
-          { label: "Vendors", href: showProducts ? "#shop" : subscribeUrl },
-          { label: "Frequently Asked Questions", href: subscribeUrl }
-        ]
-      },
-      { label: "Newsletter", href: getNewsletterMenuUrl() },
-      { label: "Events", href: "https://www.deckfamilyfarm.com/events" },
-      {
-        label: "Shop",
-        children: [
-          { label: "Turkeys", href: getTurkeyHostUrl() },
-          { label: "CSA Shopping", href: showProducts ? "#shop" : subscriptionStoreUrl() },
-          ...(showProducts ? [{ label: "Sides", href: "#sides" }] : []),
-          { label: "Merchandise", href: "https://www.deckfamilyfarm.com/merchandise" }
-        ]
-      }
-    ],
-    [subscribeUrl, showProducts]
-  );
-
   const copy = (section, field, fallback) =>
     getSiteContentValue(siteContent, "home", section, field, fallback);
 
   return (
     <div className={`subscribe-page home-landing-page${showProducts ? '' : ' home-coming-soon'}`}>
-      <DeckPageHeader navLinks={navLinks} />
+      <DeckPageHeader />
 
       {staffPreview || previewError ? <div className="container home-store-preview" role="status">
         {staffPreview ? <>Staff preview — visitors still see the saved store visibility. <a href="/?experience=store#/admin">Return to admin</a></> : <>{previewError} <a href="/?experience=store#/admin">Sign in to admin</a></>}

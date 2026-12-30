@@ -1,0 +1,14 @@
+.farm-copy { color: var(--navy); }
+.farm-copy :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.farm-copy-title { background: var(--subscribe-background); padding: clamp(2rem, 6vw, 4rem) 0; }
+.farm-copy :is(h1, h2, h3, h4) { font-family: var(--subscribe-serif); }
+.farm-copy-title h1 { margin: 0; font-size: clamp(2.6rem, 6vw, 5rem); line-height: 1; }
+.farm-copy-body { padding: 2rem 0 4rem; min-height: 48vh; }
+.farm-copy-body p { line-height: 1.65; max-width: 75ch; }
+.farm-copy-body a:not(.button) { text-decoration: underline; text-underline-offset: 0.18em; }
+.farm-copy-story { max-width: 75ch; overflow-wrap: anywhere; }
+.farm-copy-story :is(img, figure) { max-width: 100%; margin: 1.25rem 0; }
+.farm-copy-story img { width: auto; max-height: 38rem; object-fit: contain; }
+.farm-copy-footer { background: var(--navy); color: white; padding: 1.6rem 0; }
+.farm-copy-footer .container { display: flex; justify-content: space-between; gap: 1rem; }
+.farm-copy-footer a { text-decoration: underline; text-underline-offset: 0.2em; }

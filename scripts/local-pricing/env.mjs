@@ -1,5 +1,6 @@
 import net from "node:net";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import { isLocalPricingDatabaseName } from "../../apps/api/lib/localPricingDatabase.js";
 
 export const activeDatabaseFile = new URL("../../.local-pricing/active.json", import.meta.url);
@@ -19,15 +20,20 @@ const LOCAL_DB = Object.freeze({
 });
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "::1", "localhost", "[::1]"]);
+const localFarmMediaDirectory = new URL("../../tmp/wix-archive/published-images/farm-site/", import.meta.url);
 
 export function installLocalEnvironment({ database = selectedLocalDatabase() } = {}) {
   if (!isLocalPricingDatabaseName(database)) throw new Error("Invalid local database selection.");
   // Keep only process basics. In particular, discard NODE_OPTIONS and all
   // inherited database, platform, payment, mail, and cloud credentials.
   const kept = Object.fromEntries(
-    ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM"].filter(key => process.env[key] !== undefined)
+    ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM", "NEWSLETTER_FARM_MEDIA_DIR"]
+      .filter(key => process.env[key] !== undefined)
       .map(key => [key, process.env[key]])
   );
+  if (kept.NEWSLETTER_FARM_MEDIA_DIR === undefined && fs.existsSync(localFarmMediaDirectory)) {
+    kept.NEWSLETTER_FARM_MEDIA_DIR = fileURLToPath(localFarmMediaDirectory);
+  }
   for (const key of Object.keys(process.env)) delete process.env[key];
   Object.assign(process.env, kept, {
     CSA_LOCAL_ONLY: "true",

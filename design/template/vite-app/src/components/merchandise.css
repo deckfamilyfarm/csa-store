@@ -1,8 +1,23 @@
 .merch-store { background:#faf8f1; color:#243c2f; min-height:100vh; }
-.merch-store main { padding-block:48px 80px; }
-.merch-store h1 { font-family:Georgia,serif; font-size:clamp(2.4rem,6vw,4rem); margin:.3em 0; }
-.merch-eyebrow { text-transform:uppercase; letter-spacing:.15em; font-size:.8rem; }
-.merch-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:24px; margin-block:36px; }
+.merch-store main.container { width:min(1160px,calc(100% - 2rem)); }
+.merch-store main { padding-block:clamp(1.8rem,5vw,3.5rem) clamp(2.5rem,7vw,5rem); }
+.merch-store h1 { font-family:"Cormorant Garamond",var(--serif); font-size:clamp(2.75rem,6vw,5rem); line-height:1; margin:0; }
+.merch-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr)); gap:24px; margin-block:36px 0; }
+.merch-shop-empty {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:1rem 2rem;
+  margin-top:1.25rem;
+  padding:clamp(1rem,3vw,2rem);
+  background:white;
+  border:1px solid #d7dfd4;
+  border-left:4px solid #8d9475;
+  border-radius:0.85rem;
+}
+.merch-shop-empty h2 { margin:0 0 0.35rem; font-family:"Cormorant Garamond",var(--serif); font-size:2rem; line-height:1; }
+.merch-shop-empty p { margin:0; line-height:1.6; }
 .merch-card,.merch-editor { background:white; border:1px solid #d7dfd4; padding:20px; border-radius:8px; }
 .merch-gallery { position:relative; aspect-ratio:1; isolation:isolate; border-radius:6px; background:#fafaf7; }
 .merch-store .merch-gallery-trigger { display:block; width:100%; height:100%; border:0; padding:0; border-radius:inherit; background:transparent; cursor:zoom-in; }
@@ -30,7 +45,7 @@
 .merch-store label,.merch-editor label { display:block; margin:12px 0; }
 .merch-store input,.merch-store select,.merch-editor input[type=number] { padding:9px; border:1px solid #859d8c; border-radius:4px; max-width:100%; }
 .merch-store select { display:block; width:100%; }
-.merch-store button,.merch-admin button { cursor:pointer; border:1px solid #34593c; border-radius:4px; padding:9px 14px; background:#edf2e6; color:#203e2c; }
+.merch-store :where(main) button,.merch-admin button { cursor:pointer; border:1px solid #34593c; border-radius:4px; padding:9px 14px; background:#edf2e6; color:#203e2c; }
 .merch-store button:disabled,.merch-admin button:disabled { opacity:.5; cursor:default; }
 .merch-store [role=alert],.merch-admin [role=alert] { padding:12px; border-left:4px solid #a74b33; background:#fff0e9; }
 .merch-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-block:12px; }

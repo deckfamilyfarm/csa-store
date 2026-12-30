@@ -1,0 +1,175 @@
+.farm-editorial-lead {
+  background: var(--mist);
+  padding: clamp(1.4rem, 4vw, 3.5rem) 0;
+}
+
+.farm-editorial-lead-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.97fr) minmax(0, 1.03fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 5rem);
+}
+
+.farm-editorial-lead h1 {
+  margin: 0 0 0.9rem;
+  font-size: clamp(2.9rem, 7vw, 6rem);
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+}
+
+.farm-editorial-lead p {
+  font-size: clamp(1rem, 1.35vw, 1.12rem);
+  line-height: 1.6;
+  max-width: 42ch;
+}
+
+.farm-editorial-lead-grid > img {
+  height: auto;
+  object-fit: contain;
+  border-radius: 1.2rem;
+}
+
+.farm-editorial-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.2rem;
+  font-weight: 650;
+}
+
+.farm-editorial-sections {
+  display: grid;
+  gap: clamp(2rem, 6vw, 5.5rem);
+  padding-block: clamp(2rem, 6vw, 5.5rem);
+}
+
+.farm-editorial-sections h2 {
+  margin: 0 0 0.8rem;
+  font-size: clamp(2.05rem, 4vw, 3.5rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.farm-editorial-sections :is(p, li) { line-height: 1.65; }
+.farm-editorial-sections a:not(.button),
+.farm-editorial-jumps a { text-decoration: underline; text-underline-offset: 0.2em; }
+.farm-editorial-sections [id] { scroll-margin-top: 8.5rem; }
+.farm-editorial-copy p:first-child { margin-top: 0; }
+.farm-editorial-copy p:last-child { margin-bottom: 0; }
+
+.farm-editorial-feature {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.1rem, 5vw, 4rem);
+  align-items: center;
+}
+
+.farm-editorial-feature:nth-child(even) > img { grid-column: 1; grid-row: 1; }
+.farm-editorial-feature > img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 34rem;
+  object-fit: contain;
+  justify-self: center;
+  border-radius: var(--radius);
+}
+.farm-editorial-feature .farm-editorial-copy + a { display: inline-block; margin-top: 1rem; }
+
+.farm-editorial-education,
+.farm-editorial-application {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(1.5rem, 5vw, 4rem);
+  align-items: start;
+}
+
+.farm-editorial-education-main > a { display: inline-block; margin-top: 1rem; }
+.farm-editorial-accordions { border-top: 1px solid var(--line); }
+.farm-editorial-accordions details { padding: 0.85rem 0.7rem; border-bottom: 1px solid var(--line); }
+.farm-editorial-accordions details[open] { background: var(--cream); }
+.farm-editorial-accordions summary {
+  color: var(--navy);
+  font-family: var(--subscribe-serif);
+  font-size: 1.55rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.farm-editorial-accordions .farm-editorial-copy { padding: 0.75rem 0 0.25rem; }
+
+.farm-editorial-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; counter-reset: application-step; }
+.farm-editorial-steps > li {
+  counter-increment: application-step;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.65rem;
+  padding: 0.75rem;
+  background: var(--mist);
+  border-radius: 10px;
+}
+.farm-editorial-steps > li::before {
+  content: counter(application-step);
+  display: grid;
+  place-items: center;
+  align-self: start;
+  min-height: 2rem;
+  background: var(--field);
+  color: #fff;
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.farm-editorial-gallery { display: grid; gap: 0.7rem; }
+.farm-editorial-education-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 1.3rem; }
+.farm-editorial-gallery img {
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--cream);
+  border-radius: 10px;
+}
+.farm-editorial-dog-gallery { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.farm-editorial-gallery figure { margin: 0; }
+.farm-editorial-gallery figcaption { margin-top: 0.4rem; font-weight: 650; }
+
+.farm-editorial-breeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
+.farm-editorial-breeds section { padding: clamp(1rem, 2.2vw, 1.7rem); background: var(--cream); border-radius: var(--radius); }
+.farm-editorial-breeds h2 { font-size: clamp(1.6rem, 2.8vw, 2.5rem); }
+.farm-editorial-lead-copy > .button { margin-top: 1rem; }
+.farm-editorial-inquiries {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.7rem 1.5rem;
+  background: var(--mist);
+  border-radius: var(--radius);
+  padding: clamp(1.1rem, 4vw, 2.8rem);
+}
+.farm-editorial-inquiries p { margin-bottom: 0; }
+
+.farm-editorial-lead-copy .farm-editorial-copy + nav { margin-top: 1.25rem; }
+.farm-editorial-reading { width: min(100%, 48rem); margin-inline: auto; }
+.farm-editorial-reading details { margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 0.9rem; }
+.farm-editorial-reading summary { cursor: pointer; font-weight: 650; margin-bottom: 0.8rem; }
+.farm-animal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.15rem; }
+.farm-animal-card { overflow: hidden; background: var(--cream); border-radius: var(--radius); }
+.farm-animal-card > img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.farm-animal-card > div { padding: clamp(1rem, 2.5vw, 1.7rem); }
+.farm-animal-card h3 { font-size: clamp(1.55rem, 3vw, 2rem); line-height: 1.1; margin: 0 0 0.65rem; }
+.farm-animal-labels { margin-top: 1rem; }
+.farm-animal-labels summary { cursor: pointer; }
+.farm-animal-labels ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0.75rem; padding: 0; }
+.farm-animal-labels img { width: 4rem; height: 4rem; object-fit: contain; }
+.farm-certification-list { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; margin: 0; padding: 0; }
+.farm-certification-list li { padding: 1.25rem; background: var(--mist); border-radius: var(--radius); }
+.farm-certification-list img { width: 6.5rem; height: 5.5rem; object-fit: contain; object-position: left center; margin-bottom: 0.8rem; }
+.farm-land-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(1rem, 3vw, 2rem); align-items: start; }
+.farm-land-grid > section { padding: clamp(1.25rem, 3vw, 2.5rem); border-radius: var(--radius); background: var(--cream); }
+.farm-land-grid > section:nth-child(2) { background: var(--mist); }
+.farm-land-grid h2 { font-size: clamp(1.75rem, 3.5vw, 2.8rem); }
+
+@media (max-width: 720px) {
+  .farm-editorial-lead-grid, .farm-editorial-feature, .farm-editorial-education,
+  .farm-editorial-application, .farm-editorial-breeds, .farm-certification-list, .farm-land-grid { grid-template-columns: 1fr; }
+  .farm-editorial-feature:nth-child(even) > img { grid-row: auto; }
+  .farm-editorial-education-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -19,6 +19,18 @@ To recover legacy photo galleries that show up as empty bullets, run the same co
 
 The **Newsletter** tab opens the latest issue and links to the archive. **Read full issue** in the archive opens a permanent issue link. The signup banner on the newsletter and blog pages opens the hosted Brevo form and uses `VITE_BREVO_SIGNUP_FORM_URL` when configured. To load real issues into the isolated database, make `BREVO_API_KEY` and `BREVO_NEWSLETTER_LIST_ID` available in the command's environment and run `npm --prefix apps/api run sync:newsletter-brevo -- --local --apply`. Each issue must pass the same list and send checks as production.
 
+### Farm media from the Wix archive
+
+The local preview automatically uses `tmp/wix-archive/published-images/farm-site` when it exists. Set `NEWSLETTER_FARM_MEDIA_DIR` to an absolute path to use a different folder. Keep legacy shop images and private Wix exports outside the picker directory.
+
+```sh
+NEWSLETTER_FARM_MEDIA_DIR="$PWD/tmp/wix-archive/published-images/farm-site" npm run dev
+```
+
+In **Blog & Newsletter**, choose **Farm image** for the body or **Choose from farm media** for the cover. Search by filename, select an image, and preview the draft. An image must fit the existing editor limits, including the 12 MB upload limit. The picker copies the selected image into the existing editorial image store and only makes it public through normal newsletter publication. Keep the original files in the archive.
+
+If the archive moves to DigitalOcean Spaces, use a separate private farm-media Space and sync a reviewed image folder to the application server for the picker. Give the archive its own access credentials and keep private records in restricted backup storage.
+
 ## Server deployment
 
 From the existing server checkout, install the locked dependencies, migrate the newsletter tables, import the Wix archive, then rebuild and restart the shared PM2 process. Use the same Node installation as the running store.

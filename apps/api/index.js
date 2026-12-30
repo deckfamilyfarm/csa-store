@@ -25,6 +25,9 @@ import { assertFinancialSchema } from './lib/memberFinancialSchema.js';
 import { getPool } from './db.js';
 import { merchandiseRouter, merchandiseAdminRouter, merchandiseStripeWebhook, merchandisePrintifyWebhook } from './routes/merchandise.js';
 import { createNewsletterRouters } from './routes/newsletter.js';
+import { createFarmEventRouters } from './routes/farmEvents.js';
+import { createFarmContactRouter } from './routes/farmContact.js';
+import { farmLegacyRoutes } from './lib/farmLegacyRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -109,11 +112,16 @@ app.use('/api/admin/merchandise', merchandiseAdminRouter);
 const newsletterRouters = createNewsletterRouters();
 app.use('/api/newsletter', newsletterRouters.publicRouter);
 app.use('/api/admin/newsletter', newsletterRouters.adminRouter);
+const farmEventRouters = createFarmEventRouters();
+app.use('/api/events', farmEventRouters.publicRouter);
+app.use('/api/admin/events', farmEventRouters.adminRouter);
+app.use('/api/farm/contact', createFarmContactRouter());
 app.use("/api/admin", adminRoutes);
 
 if (serveFrontend) {
   const distDir = path.resolve(__dirname, "../../design/template/vite-app/dist");
 
+  app.use(farmLegacyRoutes);
   app.use(express.static(distDir, { index: "index.html" }));
   app.use((req, res, next) => {
     if (req.path.startsWith("/api") || (req.method !== "GET" && req.method !== "HEAD")) {

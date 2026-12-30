@@ -1,10 +1,12 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Storefront } from './Storefront.jsx';
-import { usesAdminPortal, usesTurkeyStorefront, usesMerchandiseStorefront, usesNewsletterStorefront } from '../storefrontRouting.js';
+import { usesAdminPortal, usesFarmHomepage, usesFarmSiteCopy, usesTurkeyStorefront, usesMerchandiseStorefront, usesNewsletterStorefront } from '../storefrontRouting.js';
 const TurkeyStorefront = lazy(() => import('./TurkeyStorefront.jsx').then(module => ({ default: module.TurkeyStorefront })));
 const AdminPortal = lazy(() => import('./AdminPortal.jsx').then(module => ({ default: module.AdminPortal })));
 const MerchandiseStorefront=lazy(()=>import('./MerchandiseStorefront.jsx').then(module=>({default:module.MerchandiseStorefront})));
 const NewsletterStorefront = lazy(() => import('./NewsletterStorefront.jsx').then(module => ({ default: module.NewsletterStorefront })));
+const FarmHomepage = lazy(() => import('./FarmHomepage.jsx'));
+const FarmSiteCopy = lazy(() => import('./FarmSiteCopy.jsx'));
 
 export function StoreRouter() {
   const [location, setLocation] = useState(window.location.href);
@@ -14,6 +16,8 @@ export function StoreRouter() {
     return () => window.removeEventListener('hashchange', update);
   }, []);
   if (usesAdminPortal(location)) return <Suspense fallback={<p className="container">Loading admin…</p>}><AdminPortal /></Suspense>;
+  if (usesFarmHomepage(location)) return <Suspense fallback={<p className="container">Loading Deck Family Farm…</p>}><FarmHomepage /></Suspense>;
+  if (usesFarmSiteCopy(location)) return <Suspense fallback={<p className="container">Loading farm page…</p>}><FarmSiteCopy /></Suspense>;
   if (usesNewsletterStorefront(location)) return <Suspense fallback={<p className="container">Loading newsletter…</p>}><NewsletterStorefront /></Suspense>;
   if(usesMerchandiseStorefront(location))return <Suspense fallback={<p className="container">Loading merchandise…</p>}><MerchandiseStorefront/></Suspense>;
   const turkey = usesTurkeyStorefront(location);

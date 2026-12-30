@@ -4,10 +4,11 @@ import {
   newsletterUrl, publicNewsletterImage
 } from '../newsletterApi.js';
 import { hostedUrl as signupUrl } from '../newsletterSignup.js';
+import { isLocalStorefrontHost } from '../storefrontRouting.js';
 import { DeckPageHeader } from './DeckPageHeader.jsx';
 import { NewsletterArticle } from './NewsletterArticle.jsx';
 import { SubscribeFooter } from './SubscribeFooter.jsx';
-import { buildSubscribeNavLinks, getFarmHomeUrl, getSubscribeHostUrl } from './subscribeNavigation.js';
+import { getSubscribeHostUrl, PUBLIC_NEWSLETTER_URL } from './subscribeNavigation.js';
 import './newsletter.css';
 
 function routeFor(location) {
@@ -32,7 +33,7 @@ function routeFor(location) {
 
 function NewsletterHeader({ kind, latest }) {
   return <>
-    <DeckPageHeader homeHref={getFarmHomeUrl()} navLinks={buildSubscribeNavLinks({ newsletterCurrent: true })} />
+    <DeckPageHeader newsletterCurrent />
     <div className="newsletter-header">
       <nav className="container newsletter-section-nav" aria-label="Newsletter and blog">
         <a href={newsletterHomeUrl()} aria-current={kind === 'issue' ? (latest ? 'page' : 'location') : undefined}>Newsletter</a>
@@ -102,6 +103,7 @@ export function NewsletterStorefront() {
   const sectionTitle = kind === 'blog' ? 'Blog Entries' : 'Newsletter Archive';
   const title = latest ? 'Latest Newsletter' : sectionTitle;
   const reading = Boolean(slug || latest);
+  const offerLiveNewsletter = error?.status >= 500 && isLocalStorefrontHost(window.location.hostname);
 
   useEffect(() => {
     if (invalid) return undefined;
@@ -136,6 +138,7 @@ export function NewsletterStorefront() {
             kind === 'issue' && <a className="newsletter-back" href={newsletterHomeUrl()}>← Latest Issue</a>}
         {invalid || error ? <p role="alert" className="newsletter-feedback">
           {invalid || error?.status === 404 ? 'This entry could not be found.' : error.message}
+          {offerLiveNewsletter && <> <a className="newsletter-back" href={PUBLIC_NEWSLETTER_URL}>Open the live newsletter</a></>}
         </p> : !data ? <p role="status" className="newsletter-feedback">Loading…</p> : reading ?
           (data.entry ? <NewsletterArticle entry={data.entry} kind={kind} /> :
             <p className="newsletter-feedback">No newsletter issues are available yet.</p>) : <>
