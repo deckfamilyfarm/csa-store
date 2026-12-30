@@ -1,8 +1,10 @@
-const api = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
+import { previewExperience } from './storefrontRouting.js';
+
+const api = (import.meta.env?.VITE_API_BASE || '/api').replace(/\/$/, '');
 const imagePrefix = '/api/newsletter/images/';
 
 export function newsletterBase(location = window.location) {
-  return location.hostname === 'newsletter.deckfamilyfarm.com' ? '' : '/newsletter';
+  return location.hostname === 'newsletter.deckfamilyfarm.com' || previewExperience(location.hostname) === 'newsletter' ? '' : '/newsletter';
 }
 
 export function newsletterHomeUrl(location = window.location) {
@@ -24,10 +26,13 @@ export function newsletterDate(value) {
 
 async function requestNewsletter(path, signal) {
   const response = await fetch(`${api}/newsletter/${path}`, { signal });
-  const data = await response.json();
-  if (!response.ok) {
-    const error = new Error(data.error || 'The newsletter could not be loaded.');
-    error.status = response.status;
+  const data = await response.json().catch(error => {
+    if (!(error instanceof SyntaxError)) throw error;
+    return null;
+  });
+  if (!response.ok || !data) {
+    const error = new Error(data?.error || 'The newsletter could not be loaded.');
+    error.status = response.ok ? 502 : response.status;
     throw error;
   }
   return data;
@@ -52,6 +57,18 @@ export async function privateNewsletterImage(src, token, signal) {
     headers: { Authorization: `Bearer ${token}` }, signal
   });
   if (!response.ok) throw new Error('Image unavailable.');
+  return URL.createObjectURL(await response.blob());
+}
+
+export async function previewNewsletterFarmImage(name, token, signal) {
+  const query = new URLSearchParams({ name });
+  const response = await fetch(`${api}/admin/newsletter/farm-media/preview?${query}`, {
+    headers: { Authorization: `Bearer ${token}` }, signal
+  });
+  if (!response.ok) {
+    const data = await response.json();
+    throw new Error(data.error || 'The farm image could not be previewed.');
+  }
   return URL.createObjectURL(await response.blob());
 }
 

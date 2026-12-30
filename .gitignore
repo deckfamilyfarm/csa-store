@@ -1,11 +1,13 @@
 node_modules/
 dist/
+dist-staging/
 .vite/
 coverage/
 .env
 .env.*
 .qbo/
 .local-pricing/
+/tmp/wix-archive/
 deckfamilyfarm-e5800eeebb36.json
 .DS_Store
 Thumbs.db

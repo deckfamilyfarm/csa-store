@@ -1,0 +1,18 @@
+# Template for the isolated staging app. Supply the five FARM_STAGING runtime values before creation.
+name: deck-family-farm-staging
+region: nyc
+services:
+  - name: farm-staging
+    git:
+      repo_clone_url: https://github.com/deckfamilyfarm/csa-store.git
+      branch: farm-site-staging
+    source_dir: /
+    environment_slug: node-js
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    instance_count: 1
+    http_port: 8080
+    build_command: npm ci --prefix apps/api --omit=dev && npm ci --prefix design/template/vite-app --include=dev && npm run build:staging
+    run_command: npm run start:staging
+    health_check:
+      http_path: /api/health
+# Use the generated ondigitalocean.app hostname. No custom domains, jobs or attached database components.

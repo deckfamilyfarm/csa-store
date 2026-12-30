@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {DeckPageHeader} from './DeckPageHeader.jsx';
 import {SubscribeFooter} from './SubscribeFooter.jsx';
 import {ProductDescription} from './ProductDescription.jsx';
-import {buildSubscribeNavLinks} from './subscribeNavigation.js';
+import {getNewsletterMenuUrl} from './subscribeNavigation.js';
 import { readCart, readPending, cartKey, cartAfterPayment, rememberAccess, orderAccess, merchandiseCartLines, MERCH_CART, MERCH_PENDING } from './merchandiseCart.js';
 import { CheckoutRecovery, MerchandiseCheckout, MerchandiseConfirmation, merchandiseLink, merchandiseMoney as money } from './MerchandiseCheckout.jsx';
 import { merchandiseOptionGroups, merchandiseVariantForOptions } from './merchandiseVariants.js';
@@ -320,8 +320,9 @@ export function MerchandiseStorefront() {
 
   const lines = merchandiseCartLines(cart, catalog, review?.issues);
   const count = cart.reduce((sum, row) => sum + row.quantity, 0);
+  const products = catalog?.products || [];
   return <div className="merch-store">
-    <DeckPageHeader navLinks={buildSubscribeNavLinks()} />
+    <DeckPageHeader />
     <main className={`container${view === 'shop' ? '' : ' merch-flow'}`}>
       {(error || orderError || (view !== 'order' && catalogError)) && <div className="merch-feedback" ref={feedback} tabIndex={-1} role="alert">{error || orderError || catalogError}</div>}
       {view === 'order' ? <MerchandiseConfirmation order={order} orderId={orderId} cancelled={params.get('cancelled') === '1'}
@@ -335,18 +336,26 @@ export function MerchandiseStorefront() {
               onEdit={() => { setQuote(null); setError(''); }} onPay={pay} />)
           : <>
             <div className="merch-shop-heading">
-              <div><p className="merch-eyebrow">Deck Family Farm</p><h1 ref={heading} tabIndex={-1}>Deck Family Farm Merch!</h1></div>
-              {!preview && <a className="merch-cart-link" href={merchandiseLink('cart')}>Cart <span>{count}</span></a>}
+              <h1 ref={heading} tabIndex={-1}>Farm Merchandise</h1>
+              {!preview && Boolean(products.length || count || pending) && <a className="merch-cart-link" href={merchandiseLink('cart')}>Cart <span>{count}</span></a>}
             </div>
             {preview && <p className="merch-status">Staff preview. Disabled drafts cannot be purchased.</p>}
             {!preview && pending && <CheckoutRecovery busy={busy} onResume={pay} />}
             {!catalog && !catalogError && <p role="status">Loading merchandise…</p>}
-            {catalog && !catalog.products.length && <p>Our merchandise collection is coming soon.</p>}
-            {catalog?.shipsNationwide ? <p>Ships to all 50 states and Washington, D.C. Shipping is calculated at checkout.</p>
-              : catalog?.shippingRegions?.length > 0 && <p>Shipping available to {catalog.shippingRegions.map(region => region === 'US:OR' ? 'Oregon' : region.replace('US:', '')).join(', ')}.</p>}
-            <div className="merch-grid">{catalog?.products.map(product => <ProductCard key={product.id} product={product}
-              cart={cart} add={add} preview={preview}
-              disabled={busy || Boolean(pending) || preview || !catalog.checkoutEnabled} />)}</div>
+            {catalog && !catalogError && !products.length && <div className="merch-shop-empty">
+              <div>
+                <h2>Coming soon</h2>
+                <p>Check the farm newsletter for merchandise updates.</p>
+              </div>
+              <a className="button alt" href={getNewsletterMenuUrl()}>Read the newsletter</a>
+            </div>}
+            {products.length > 0 && <>
+              {catalog.shipsNationwide ? <p>Ships to all 50 states and Washington, D.C. Shipping is calculated at checkout.</p>
+                : catalog.shippingRegions?.length > 0 && <p>Shipping available to {catalog.shippingRegions.map(region => region === 'US:OR' ? 'Oregon' : region.replace('US:', '')).join(', ')}.</p>}
+              <div className="merch-grid">{products.map(product => <ProductCard key={product.id} product={product}
+                cart={cart} add={add} preview={preview}
+                disabled={busy || Boolean(pending) || preview || !catalog.checkoutEnabled} />)}</div>
+            </>}
           </>}
     </main>
     <SubscribeFooter />

@@ -16,8 +16,6 @@ import {
 import catalogRoutes from "./routes/catalog.js";
 import adminRoutes from "./routes/admin.js";
 import liabilityRoutes from "./routes/liability.js";
-import { ensureSeedAdmin } from "./scripts/seedAdmin.js";
-import { ensureSeedUser } from "./scripts/seedUser.js";
 import authRoutes from "./routes/auth.js";
 import memberRoutes, { stripeWebhookHandler } from "./routes/member.js";
 import { storefrontRouter, storefrontAdminRouter, storefrontStripeWebhook } from "./routes/storefront.js";
@@ -25,10 +23,18 @@ import { assertFinancialSchema } from './lib/memberFinancialSchema.js';
 import { getPool } from './db.js';
 import { merchandiseRouter, merchandiseAdminRouter, merchandiseStripeWebhook, merchandisePrintifyWebhook } from './routes/merchandise.js';
 import { createNewsletterRouters } from './routes/newsletter.js';
+import { createFarmEventRouters } from './routes/farmEvents.js';
+import { createFarmContactRouter } from './routes/farmContact.js';
+import { farmLegacyRoutes } from './lib/farmLegacyRoutes.js';
+import { createStaffPreview } from './lib/staffPreview.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-if (process.env.CSA_LOCAL_ONLY !== "true") {
+if (process.env.FARM_STAFF_PREVIEW_REQUIRED === 'true' && !process.env.FARM_STAFF_PREVIEW_ORIGIN) {
+  throw new Error('Set the HTTPS origin before starting the staff preview.');
+}
+const staffPreview = process.env.FARM_STAFF_PREVIEW_ORIGIN ? createStaffPreview(process.env) : null;
+if (!staffPreview && process.env.CSA_LOCAL_ONLY !== "true") {
   dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 }
 const legacyDashboardEnvPath =
@@ -36,7 +42,7 @@ const legacyDashboardEnvPath =
   "/Users/jdeck/code/ffcsa_scripts/localline/.env";
 
 try {
-  if (process.env.CSA_LOCAL_ONLY !== "true" && legacyDashboardEnvPath && fs.existsSync(legacyDashboardEnvPath)) {
+  if (!staffPreview && process.env.CSA_LOCAL_ONLY !== "true" && legacyDashboardEnvPath && fs.existsSync(legacyDashboardEnvPath)) {
     dotenv.config({ path: legacyDashboardEnvPath, override: false });
   }
 } catch (error) {
@@ -48,7 +54,8 @@ const serveFrontend = process.env.STORE_SERVE_FRONTEND === "true";
 const port = Number(process.env.PORT || (serveFrontend ? 5176 : 5177));
 
 app.set("etag", false);
-app.use(cors());
+if (staffPreview) app.use(staffPreview.router);
+else app.use(cors());
 app.post("/api/member/stripe/webhook", express.raw({ type: "application/json" }), stripeWebhookHandler);
 app.post("/api/storefront/stripe/webhook", express.raw({ type: "application/json", limit: "2mb" }), storefrontStripeWebhook);
 app.post('/api/merchandise/stripe/webhook', express.raw({type:'application/json',limit:'2mb'}), merchandiseStripeWebhook);
@@ -79,13 +86,13 @@ ensureSquareSyncSchema().catch((err) => {
 });
 
 if (process.env.AUTO_SEED_ADMIN === "true") {
-  ensureSeedAdmin().catch((err) => {
+  import('./scripts/seedAdmin.js').then(({ ensureSeedAdmin }) => ensureSeedAdmin()).catch((err) => {
     console.error("Admin seed failed:", err.message);
   });
 }
 
 if (process.env.AUTO_SEED_USER === "true") {
-  ensureSeedUser().catch((err) => {
+  import('./scripts/seedUser.js').then(({ ensureSeedUser }) => ensureSeedUser()).catch((err) => {
     console.error("User seed failed:", err.message);
   });
 }
@@ -109,11 +116,16 @@ app.use('/api/admin/merchandise', merchandiseAdminRouter);
 const newsletterRouters = createNewsletterRouters();
 app.use('/api/newsletter', newsletterRouters.publicRouter);
 app.use('/api/admin/newsletter', newsletterRouters.adminRouter);
+const farmEventRouters = createFarmEventRouters();
+app.use('/api/events', farmEventRouters.publicRouter);
+app.use('/api/admin/events', farmEventRouters.adminRouter);
+app.use('/api/farm/contact', createFarmContactRouter());
 app.use("/api/admin", adminRoutes);
 
 if (serveFrontend) {
   const distDir = path.resolve(__dirname, "../../design/template/vite-app/dist");
 
+  app.use(farmLegacyRoutes);
   app.use(express.static(distDir, { index: "index.html" }));
   app.use((req, res, next) => {
     if (req.path.startsWith("/api") || (req.method !== "GET" && req.method !== "HEAD")) {

@@ -1,0 +1,35 @@
+.admin-events {
+  display: grid;
+  grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.6fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.admin-event-list ul { list-style: none; margin: 0.75rem 0 0; padding: 0; }
+.admin-event-list li + li { margin-top: 0.45rem; }
+.admin-event-list li button {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 0.4rem;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.admin-event-list button[aria-current] { border-color: var(--field); background: var(--mist); }
+.admin-event-list span { font-size: 0.82rem; }
+.admin-event-editor { background: white; padding: 1rem 1.3rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.admin-event-editor fieldset { display: grid; gap: 0.85rem; min-width: 0; padding: 0; margin: 0; border: 0; }
+.admin-event-editor label { display: grid; gap: 0.3rem; min-width: 0; }
+.admin-event-editor :is(input,textarea) { min-width: 0; width: 100%; }
+.admin-event-dates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0.7rem; }
+.admin-event-photo { width: auto; max-width: 100%; max-height: 14rem; object-fit: contain; }
+.admin-event-editor fieldset > button { justify-self: start; }
+.admin-event-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+@media (max-width: 740px) {
+  .admin-events, .admin-event-dates { grid-template-columns: 1fr; }
+}

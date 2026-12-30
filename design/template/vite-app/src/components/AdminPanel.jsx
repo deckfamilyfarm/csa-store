@@ -37,9 +37,12 @@ import { requestPasswordReset } from "../api.js";
 
 const AdminNewsletterSection = lazy(() => import("./AdminNewsletterSection.jsx")
   .then(module => ({ default: module.AdminNewsletterSection })));
+const AdminEventsSection = lazy(() => import("./AdminEventsSection.jsx")
+  .then(module => ({ default: module.AdminEventsSection })));
 
-function newsletterAdminRequested() {
-  return new URLSearchParams(window.location.search).get("section") === "newsletter";
+function requestedEditorialSection() {
+  const section = new URLSearchParams(window.location.search).get("section");
+  return ["newsletter", "events"].includes(section) ? section : null;
 }
 
 function hasRole(roleKeys, roleKey) {
@@ -72,9 +75,11 @@ function canAccessAdminSection(roleKeys, section) {
         roleKeys.includes("pricing_publisher")
       );
     case "orders":
-      return roleKeys.some(role => !["content_editor", "blog_newsletter_editor"].includes(role));
+      return roleKeys.some(role => !["content_editor", "blog_newsletter_editor", "event_editor"].includes(role));
     case "newsletter":
       return roleKeys.includes("blog_newsletter_editor");
+    case "events":
+      return roleKeys.includes("event_editor");
     case "pricing":
     case "inventory":
       return productCapabilities(roleKeys).view;
@@ -131,6 +136,7 @@ function getDefaultAdminSection(roleKeys = []) {
     "productSync",
     "orders",
     "newsletter",
+    "events",
     "content",
     "marketing",
     "liability",
@@ -173,6 +179,7 @@ const ADMIN_NAV_GROUPS = [
       { section: "memberCredits", label: "Member Credits" },
       { section: "content", label: "Content" },
       { section: "newsletter", label: "Blog & Newsletter" },
+      { section: "events", label: "Events" },
       { section: "marketing", label: "Marketing" },
       { section: "liability", label: "Liability Releases" }
     ]
@@ -649,7 +656,7 @@ export function AdminPanel({ onCatalogRefresh, onSiteContentRefresh, sessionTarg
     submitting: false
   });
   const [loading, setLoading] = useState(false);
-  const [activeSection, setActiveSection] = useState(() => newsletterAdminRequested() ? "newsletter" : "enterprisePricing");
+  const [activeSection, setActiveSection] = useState(() => requestedEditorialSection() || "enterprisePricing");
   const isProductWorkspace = activeSection === "pricing" || activeSection === "inventory";
   const [openAdminNavGroup, setOpenAdminNavGroup] = useState("");
   const [manualFocusTopic, setManualFocusTopic] = useState("overview");
@@ -1053,7 +1060,7 @@ export function AdminPanel({ onCatalogRefresh, onSiteContentRefresh, sessionTarg
         setSelectedProductId(null);
         setSelectedProductDetail(null);
       }
-      if (roleKeys.some(role => role !== "blog_newsletter_editor")) {
+      if (roleKeys.some(role => !["blog_newsletter_editor", "event_editor"].includes(role))) {
         await loadCoreAdminData().catch(error => handleAdminRequestError(error, "Failed to load admin data."));
       }
     } catch (error) {
@@ -1745,8 +1752,8 @@ export function AdminPanel({ onCatalogRefresh, onSiteContentRefresh, sessionTarg
       const admin = result.user || null;
       setCurrentAdmin(admin);
       const roles = admin?.adminRoles || [];
-      setActiveSection(newsletterAdminRequested() && canAccessAdminSection(roles, "newsletter")
-        ? "newsletter" : getDefaultAdminSection(roles));
+      const section = requestedEditorialSection();
+      setActiveSection(section && canAccessAdminSection(roles, section) ? section : getDefaultAdminSection(roles));
       setProductEditorMode("existing");
       setSelectedProductId(null);
       setSelectedProductDetail(null);
@@ -4826,6 +4833,12 @@ export function AdminPanel({ onCatalogRefresh, onSiteContentRefresh, sessionTarg
           {activeSection === "newsletter" && canAccessAdminSection(currentAdminRoles, "newsletter") && (
             <Suspense fallback={<p>Opening Blog &amp; Newsletter…</p>}>
               <AdminNewsletterSection token={token} />
+            </Suspense>
+          )}
+
+          {activeSection === "events" && canAccessAdminSection(currentAdminRoles, "events") && (
+            <Suspense fallback={<p>Opening Events…</p>}>
+              <AdminEventsSection token={token} />
             </Suspense>
           )}
 

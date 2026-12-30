@@ -1,5 +1,6 @@
 import React from "react";
 import { SubscribeEmailSignupLink } from "./SubscribeEmailSignup.jsx";
+import { getFarmHomeUrl } from "./subscribeNavigation.js";
 
 export function SubscribeFooter({
   visitorLiabilityReleaseUrl = "/liability/visitor",
@@ -33,6 +34,7 @@ export function SubscribeFooter({
           <div>
             <a href="mailto:fullfarmcsa@deckfamilyfarm.com">fullfarmcsa@deckfamilyfarm.com</a>
           </div>
+          <div><a href={getFarmHomeUrl() + "?inquiry=csa#contact"}>Send a CSA inquiry</a></div>
         </div>
         <div className="subscribe-footer-links">
           <SubscribeEmailSignupLink />

@@ -59,7 +59,7 @@ export async function requireAdminSession(req, res, next) {
 export function requireAdmin(req, res, next) {
   return requireAdminSession(req, res, () => {
     const roles = req.admin.adminRoles;
-    if (roles.length && roles.every(role => role === 'blog_newsletter_editor')) {
+    if (roles.length && roles.every(role => ['blog_newsletter_editor', 'event_editor'].includes(role))) {
       return res.status(403).json({ error: 'Insufficient admin permissions' });
     }
     return next();

@@ -33,6 +33,8 @@
     "migrate:square-categories": "node scripts/migrateSquareCategories.js",
     "migrate:merchandise": "node scripts/migrateMerchandise.js",
     "migrate:newsletter": "node scripts/migrateNewsletter.js",
+    "migrate:events": "node scripts/migrateFarmEvents.js",
+    "import:events-wix": "node scripts/importWixFarmEvents.js",
     "import:newsletter-wix": "node scripts/importWixNewsletter.js",
     "sync:newsletter-brevo": "node scripts/syncBrevoNewsletter.js",
     "import:merchandise": "node scripts/importMerchandise.js",

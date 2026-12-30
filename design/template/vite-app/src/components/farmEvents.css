@@ -1,0 +1,124 @@
+.farm-events {
+  background: #f8f7f2;
+  color: var(--navy);
+}
+
+.farm-events :is(h1, h2, h3, p) { margin: 0; }
+.farm-events p { line-height: 1.6; }
+.farm-events .container { width: min(1160px, calc(100% - 2rem)); }
+
+.farm-events h1 {
+  font-size: clamp(3rem, 7vw, 5.8rem);
+  line-height: 0.94;
+  letter-spacing: -0.045em;
+}
+
+.farm-events h2 {
+  font-size: clamp(2.1rem, 4.2vw, 3.25rem);
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+
+.farm-events h3 { line-height: 1.05; font-size: clamp(1.44rem, 2.5vw, 2rem); }
+
+.farm-events-banner {
+  padding: clamp(2.4rem, 5vw, 4.8rem) 0;
+  background: var(--mist);
+}
+
+.farm-events-banner-inner,
+.farm-events-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.1rem 2rem;
+}
+
+.farm-events-banner-inner p { margin-top: 0.8rem; max-width: 42rem; }
+.farm-events-banner a { font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; }
+.farm-events-section { padding-top: clamp(2rem, 5vw, 3.6rem); }
+.farm-events-section:last-child { padding-bottom: clamp(2.8rem, 6vw, 5rem); }
+.farm-events-section h2 { margin-bottom: 1rem; scroll-margin-top: 7rem; }
+
+.farm-events-empty {
+  padding: clamp(1rem, 3vw, 1.95rem);
+  background: white;
+  border: 1px solid #d9ded2;
+  border-left: 4px solid var(--subscribe-background);
+  border-radius: 0.85rem;
+}
+
+.farm-events-empty p { margin-top: 0.4rem; }
+.farm-events-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.farm-event-card {
+  display: grid;
+  grid-template-columns: clamp(6rem, 13vw, 10rem) minmax(0, 1fr);
+  min-height: 10rem;
+  height: 100%;
+  border: 1px solid #dbdfd3;
+  border-radius: 0.85rem;
+  background: #fff;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.farm-event-card:hover {
+  border-color: var(--field);
+  box-shadow: 0 8px 25px rgb(34 50 37 / 9%);
+}
+
+.farm-event-card-image {
+  display: grid;
+  place-items: center;
+  padding: 0.55rem;
+  border-radius: 0.85rem 0 0 0.85rem;
+  background: var(--mist);
+}
+
+.farm-event-card-image img {
+  width: 100%;
+  height: 100%;
+  max-height: 10.5rem;
+  object-fit: contain;
+}
+
+.farm-event-card-copy { padding: 0.8rem clamp(0.65rem, 2vw, 1.2rem); }
+.farm-events .farm-event-card-date {
+  margin-bottom: 0.35rem;
+  color: var(--field);
+  font-weight: 750;
+  font-size: 0.82rem;
+}
+.farm-events .farm-event-card-place { margin-top: 0.38rem; font-size: 0.87rem; overflow-wrap: anywhere; }
+.farm-event-card-link { display: inline-block; margin-top: 0.55rem; font-size: 0.84rem; font-weight: 700; }
+.farm-event-card:hover .farm-event-card-link { text-decoration: underline; text-underline-offset: 0.15em; }
+
+.farm-event-back { display: inline-block; margin-bottom: 1.1rem; }
+.farm-event-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: clamp(1.5rem, 5vw, 4rem);
+  align-items: start;
+  padding-block: clamp(1.75rem, 5vw, 4rem);
+}
+
+.farm-event-detail-image { width: 100%; max-height: 36rem; object-fit: contain; object-position: top center; }
+.farm-events .farm-event-summary { font-size: 1.15rem; margin-bottom: 1.2rem; }
+.farm-event-when { padding: 1.2rem; background: white; border: 1px solid #d9ded2; border-radius: 0.85rem; }
+.farm-event-when h2, .farm-event-about h2 { font-size: clamp(1.7rem, 3vw, 2.5rem); margin-bottom: 0.55rem; }
+.farm-event-when time { font-weight: 650; }
+.farm-event-about { margin-top: 1.75rem; }
+.farm-event-description { white-space: pre-line; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .farm-events-cards, .farm-event-detail-grid { grid-template-columns: 1fr; }
+  .farm-event-detail-image { grid-row: 1; max-height: 24rem; }
+}

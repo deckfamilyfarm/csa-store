@@ -7,7 +7,7 @@ import {
 import { getSiteContentValue } from "../siteContent.js";
 import { DeckPageHeader } from "./DeckPageHeader.jsx";
 import { SubscribeFooter } from "./SubscribeFooter.jsx";
-import { DELIVERY_MAP_URL, buildSubscribeNavLinks } from "./subscribeNavigation.js";
+import { DELIVERY_MAP_URL } from "./subscribeNavigation.js";
 
 const MEDIA_KIT_URL =
   "https://docs.google.com/document/d/16iVw310-q0OGkJhWaXyO4Tp7WLEtU8Sf/edit";
@@ -312,10 +312,6 @@ export function DropsitesPage({ siteContent = {} }) {
     };
   }, [shareModal]);
 
-  const navLinks = useMemo(
-    () => buildSubscribeNavLinks(),
-    []
-  );
   const shareLinks = useMemo(() => {
     const fallbackUrls = {
       sms: buildTrackedMarketingRedirectUrl("sms"),
@@ -444,7 +440,7 @@ export function DropsitesPage({ siteContent = {} }) {
 
   return (
     <div className="subscribe-page dropsites-page">
-      <DeckPageHeader navLinks={navLinks} />
+      <DeckPageHeader />
 
       <section className="dropsites-hero" id="overview">
         <div className="container dropsites-hero-grid">

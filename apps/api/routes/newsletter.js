@@ -2,7 +2,8 @@ import { Router } from 'express';
 import multer from 'multer';
 import { getPool } from '../db.js';
 import { requireAdminPermission } from '../middleware/auth.js';
-import { maxNewsletterImageBytes, NewsletterError } from '../lib/newsletterContent.js';
+import { maxNewsletterImageBytes, NewsletterError, prepareNewsletterImage } from '../lib/newsletterContent.js';
+import { listNewsletterFarmMedia, readNewsletterFarmMedia } from '../lib/newsletterFarmMedia.js';
 import {
   getEditorNewsletter, getLatestPublishedIssue, getPublishedNewsletter, listEditorNewsletter, listPublishedNewsletter,
   publishEditorNewsletter, readNewsletterImage, saveEditorNewsletter, storeNewsletterImage
@@ -10,7 +11,9 @@ import {
 
 const uploads = multer({ storage: multer.memoryStorage(), limits: { files: 1, fileSize: maxNewsletterImageBytes } });
 
-export function createNewsletterRouters(poolForRequest = getPool) {
+export function createNewsletterRouters(poolForRequest = getPool, {
+  farmMediaDirectory = process.env.NEWSLETTER_FARM_MEDIA_DIR
+} = {}) {
   const publicRouter = Router();
   const adminRouter = Router();
   adminRouter.use(requireAdminPermission('blog_newsletter_editor'));
@@ -53,6 +56,21 @@ export function createNewsletterRouters(poolForRequest = getPool) {
   adminRouter.get('/images/:id', image(true));
   adminRouter.post('/images', uploads.single('file'), handler(async (pool, req, res) => {
     res.status(201).json({ url: await storeNewsletterImage(pool, req.file?.buffer) });
+  }));
+  adminRouter.get('/farm-media', handler(async (_pool, req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await listNewsletterFarmMedia(farmMediaDirectory, req.query.search));
+  }));
+  adminRouter.get('/farm-media/preview', handler(async (_pool, req, res) => {
+    const bytes = await readNewsletterFarmMedia(farmMediaDirectory, req.query.name);
+    const image = await prepareNewsletterImage(bytes);
+    res.set('Cache-Control', 'private, no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.type('image/webp').send(image.bytes);
+  }));
+  adminRouter.post('/farm-media', handler(async (pool, req, res) => {
+    const bytes = await readNewsletterFarmMedia(farmMediaDirectory, req.body?.name);
+    res.status(201).json({ url: await storeNewsletterImage(pool, bytes) });
   }));
   adminRouter.get('/entries', handler(async (pool, req, res) => {
     res.json({ entries: await listEditorNewsletter(pool, req.query.kind) });

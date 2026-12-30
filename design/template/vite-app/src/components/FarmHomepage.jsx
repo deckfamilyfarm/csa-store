@@ -1,0 +1,191 @@
+import React, { useEffect } from "react";
+import { isLocalStorefrontHost } from "../storefrontRouting.js";
+import { DeckPageHeader } from "./DeckPageHeader.jsx";
+import { FarmContactForm } from "./FarmContactForm.jsx";
+import { farmSiteMediaUrl } from "./farmSiteMedia.js";
+import homeMedia from "../generated/farmHomeMedia.json";
+import { farmStaging } from "../farmStagingMode.js";
+import {
+  getNewsletterMenuUrl,
+  getSubscribeHostUrl,
+  subscriptionStoreUrl
+} from "./subscribeNavigation.js";
+import "./farmHomepage.css";
+
+const farmTitle = "Deck Family Farm | Certified Organic Farm & Full Farm CSA";
+const farmDescription = "Pasture-raised meat, organic eggs and produce, and grass-fed dairy from Deck Family Farm in Junction City, Oregon. Serving Eugene, Portland, and the Willamette Valley.";
+
+const markets = [
+  {
+    name: "Lane County Farmers Market", address: "Farmers Market Pavilion, 8th Avenue & Oak Street, Eugene",
+    hours: ["Jan. 17–Dec. 19 · Sat. 9 am–2 pm"], href: "https://www.lanecountyfarmersmarket.org/"
+  },
+  {
+    name: "Hillsdale", address: "1405 SW Vermont Street",
+    hours: ["April–Nov. · Sun. 9 am–1 pm", "Dec.–March · 1st & 3rd Sun. 9 am–1 pm"], href: "https://www.hillsdalefarmersmarket.com/"
+  },
+  {
+    name: "Hollywood", address: "4420 NE Hancock Street",
+    hours: ["April–Nov. · Sat. 8 am–1 pm", "Dec.–March · 1st & 3rd Sat. 8 am–1 pm"], href: "https://hollywoodfarmersmarket.org/"
+  },
+  {
+    name: "King", address: "NE 7th Avenue & Wygant Street",
+    hours: ["May–Nov. · Sun. 10 am–2 pm"], href: "https://www.portlandfarmersmarket.org/our-markets/king/"
+  },
+  {
+    name: "Montavilla", address: "7700 SE Stark Street",
+    hours: ["Year-round · Sun. 10 am–2 pm"], href: "https://montavillamarket.org/"
+  },
+  {
+    name: "Portland State University", address: "1803 SW Park Avenue",
+    hours: ["Year-round · Sat. 8:30 am–2 pm"], href: "https://www.portlandfarmersmarket.org/our-markets/psu/"
+  },
+  {
+    name: "St. Johns", address: "8300 N Central Street",
+    hours: ["May–Nov. · Sat. 9 am–2 pm"], href: "https://www.stjohnsopportunity.org/stjohnsfarmersmarket"
+  },
+  {
+    name: "Springfield", address: "225 5th Street (City Hall)",
+    hours: ["June–Oct. · Sun. 10 am–2 pm"]
+  }
+];
+
+function homePhoto(name) {
+  return import.meta.env.DEV ? "/images/farm-home/" + name + ".webp" : farmSiteMediaUrl(homeMedia[name]);
+}
+
+export default function FarmHomepage() {
+  useEffect(() => {
+    const originalTitle = document.title;
+    const description = document.querySelector('meta[name="description"]');
+    const originalDescription = description?.content;
+    document.title = farmTitle;
+    if (description) description.content = farmDescription;
+    return () => {
+      document.title = originalTitle;
+      if (description) description.content = originalDescription;
+    };
+  }, []);
+
+  const subscribe = getSubscribeHostUrl();
+  const shop = subscriptionStoreUrl();
+  const liabilityBase = isLocalStorefrontHost(window.location.hostname) ? "" : "https://store.deckfamilyfarm.com";
+
+  return (
+    <div className="subscribe-page farm-home">
+      <a className="farm-skip-link" href="#farm-content">Skip to content</a>
+      <DeckPageHeader />
+
+      <main id="farm-content" tabIndex={-1}>
+        <section className="farm-hero" aria-labelledby="farm-hero-title">
+          <img src={homePhoto("cattle-on-pasture")} alt="Cattle grazing on green pasture at Deck Family Farm"
+            width="1920" height="949" fetchPriority="high" />
+          <div className="container farm-hero-content">
+            <h1 id="farm-hero-title">
+              <span>Pasture-raised meat</span>
+              <span>Organic eggs &amp; produce</span>
+              <span>Grass-fed dairy</span>
+            </h1>
+          </div>
+        </section>
+
+        <section className="farm-intro farm-section" aria-labelledby="farm-intro-title">
+          <div className="container">
+            <img className="farm-seal" src="/images/subscribe-footer-logo.avif" alt="" width="88" height="88" />
+            <h2 id="farm-intro-title">Feeding our community since 2004</h2>
+            <p>At Deck Family Farm we are committed to sustainability, accountability and respect for the people, animals and land that support our community.</p>
+          </div>
+        </section>
+
+        <section className="farm-csa farm-section" aria-labelledby="farm-csa-title">
+          <div className="container farm-csa-grid">
+            <img className="farm-csa-photo" src={homePhoto("csa-produce")} alt="Fresh parsley, peppers, and squash from the farm"
+              width="1076" height="1100" loading="lazy" />
+            <div className="farm-csa-copy">
+              <img className="farm-seal" src="/images/full-farm-csa-logo.png" alt="" width="88" height="88" loading="lazy" />
+              <p className="eyebrow">Home of</p>
+              <h2 id="farm-csa-title">Full Farm CSA</h2>
+              <p>For those seeking good food, connection to the land and community with the people who cultivate it.</p>
+              <div className="farm-actions">
+                <a className="button" href={subscribe}>Join</a>
+                <a className="button alt" href={shop}>Shop</a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="container farm-eat farm-section" aria-labelledby="farm-eat-title">
+          <h2 id="farm-eat-title">Eat fresh and local every day!</h2>
+          <div className="farm-photo-links">
+            <a href={subscribe}>
+              <img src={homePhoto("market-garden")} alt="" width="759" height="850" loading="lazy" />
+              <span>Join</span>
+            </a>
+            <a href={shop}>
+              <img src={homePhoto("market-stand")} alt="" width="920" height="1050" loading="lazy" />
+              <span>Shop</span>
+            </a>
+            <a href="#markets">
+              <img src={homePhoto("farm-table")} alt="" width="1050" height="700" loading="lazy" />
+              <span>Eat</span>
+            </a>
+          </div>
+          <div className="farm-shop-callout">
+            <div>
+              <h3>Not ready to join?</h3>
+              <p>You can still shop our farm store and get delicious local food delivered to or near you!</p>
+            </div>
+            <a className="button" href={shop}>Shop the farm store</a>
+          </div>
+        </section>
+
+        <section className="farm-markets farm-section" id="markets" aria-labelledby="farm-markets-title">
+          <div className="container">
+            <h2 id="farm-markets-title">Find us at the market</h2>
+            <p className="farm-market-note">Market schedules can change. Check with the market before visiting.</p>
+            <ul className="farm-market-list">
+              {markets.map(({ name, address, hours, href }) => (
+                <li key={name}>
+                  <h3>{href ? <a href={href}>{name} <span aria-hidden="true">↗</span></a> : name}</h3>
+                  <p>{address}</p>
+                  {hours.map(line => <p key={line}>{line}</p>)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="container farm-social farm-section" aria-labelledby="farm-social-title">
+          <h2 id="farm-social-title">Follow along with us on social</h2>
+          <div className="farm-actions">
+            <a className="button alt" href="https://www.instagram.com/deckfamilyfarm">Instagram</a>
+            <a className="button alt" href="https://www.facebook.com/deckfamilyfarm">Facebook</a>
+          </div>
+        </section>
+      </main>
+
+      <footer className="farm-footer" id="contact">
+        <div className="container farm-footer-grid">
+          <div>
+            <h2 id="farm-contact-title">Contact the farm</h2>
+            <address>
+              25362 High Pass Road<br />
+              Junction City, OR 97448
+            </address>
+            {!farmStaging && <>
+              <p>General, Education and Farm Dogs<br /><a href="mailto:info@deckfamilyfarm.com">info@deckfamilyfarm.com</a></p>
+              <p>Full Farm CSA<br /><a href="mailto:fullfarmcsa@deckfamilyfarm.com">fullfarmcsa@deckfamilyfarm.com</a></p>
+            </>}
+          </div>
+          <FarmContactForm />
+          {!farmStaging && <nav aria-label="Farm footer">
+            <a href={getNewsletterMenuUrl()}>Newsletter</a>
+            <a href={liabilityBase + "/liability/visitor"}>Visitor liability release</a>
+            <a href={liabilityBase + "/liability/horse"}>Horse liability release</a>
+            <a href={liabilityBase + "/liability/firearm"}>Firearms liability release</a>
+          </nav>}
+        </div>
+      </footer>
+    </div>
+  );
+}

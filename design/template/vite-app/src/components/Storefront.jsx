@@ -26,6 +26,7 @@ import {
   userLogin
 } from "../api.js";
 import { trackGoogleAnalyticsPageView } from "../analytics.js";
+import { connectedPreviewUrl, previewExperience } from "../storefrontRouting.js";
 import { buildSiteContentLookup } from "../siteContent.js";
 import { categoryLabel } from "../categoryLabel.js";
 import { AccountPanelSection } from "./AccountPanelSection.jsx";
@@ -91,8 +92,9 @@ function getExperienceMode() {
   if (queryMode === "subscribe") return "subscribe";
   if (queryMode === "dropsites") return "dropsites";
   const host = String(window.location.host || "").trim().toLowerCase();
-  if (host.startsWith("subscribe.")) return "subscribe";
-  if (host.startsWith("dropsites.")) return "dropsites";
+  const preview = previewExperience(url.hostname);
+  if (host.startsWith("subscribe.") || preview === "subscribe") return "subscribe";
+  if (host.startsWith("dropsites.") || preview === "dropsites") return "dropsites";
   const path = String(window.location.pathname || "").trim().toLowerCase();
   if (path === "/subscribe" || path.startsWith("/subscribe/")) return "subscribe";
   if (path === "/dropsites" || path.startsWith("/dropsites/")) return "dropsites";
@@ -114,6 +116,7 @@ function getLiabilityReleaseSlug() {
 
 function getStoreUrl() {
   if (typeof window === "undefined") return "https://store.deckfamilyfarm.com";
+  if (previewExperience(window.location.hostname)) return connectedPreviewUrl("/?experience=store");
   const host = String(window.location.host || "").trim().toLowerCase();
   if (getExperienceMode() === "subscribe") {
     if (host.includes("localhost") || host.includes("127.0.0.1")) {
@@ -133,6 +136,7 @@ function getStoreUrl() {
 
 function getSubscribeAppUrl() {
   if (typeof window === "undefined") return "https://subscribe.deckfamilyfarm.com/";
+  if (previewExperience(window.location.hostname)) return connectedPreviewUrl("/subscribe");
   const host = String(window.location.host || "").trim().toLowerCase();
   const path = String(window.location.pathname || "");
   const query = String(window.location.search || "");
@@ -854,7 +858,6 @@ export function Storefront() {
                 token={userToken}
                 user={user}
                 onLogout={handleLogout}
-                subscribeUrl={`${subscribeAppUrl}#/subscribe`}
                 storeUrl={currentStoreUrl}
                 adminUrl={`${subscribeAppUrl}#/admin`}
                 canAccessAdmin={isAdmin}

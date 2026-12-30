@@ -4,13 +4,102 @@ import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import { TableKit } from '@tiptap/extension-table';
 import { adminGet, adminPost, adminPut } from '../adminApi.js';
-import { newsletterDate, newsletterUrl, uploadNewsletterImage } from '../newsletterApi.js';
+import { newsletterDate, newsletterUrl, previewNewsletterFarmImage, uploadNewsletterImage } from '../newsletterApi.js';
 import { NewsletterArticle, usePrivateNewsletterImage } from './NewsletterArticle.jsx';
 import './newsletter.css';
 
 const initialDraft = { title: '', summary: '', author: '', topics: [], coverImage: null, coverAlt: '', html: '' };
 const commonTopics = ['Farm News', 'People', 'Product', 'Recipes', 'Policies'];
 const apiPath = 'newsletter/entries';
+const farmMediaPath = 'newsletter/farm-media';
+
+function FarmImagePicker({ token, disabled, onUse, onError }) {
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [name, setName] = useState('');
+  const [result, setResult] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [previewError, setPreviewError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setName('');
+    adminGet(`${farmMediaPath}?${new URLSearchParams({ search: query })}`, token)
+      .then(data => { if (active) setResult(data); })
+      .catch(error => {
+        if (active) {
+          setResult(null);
+          onError(error.message);
+        }
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [token, query, onError]);
+
+  useEffect(() => {
+    setPreview(null);
+    setPreviewError('');
+    if (!name) return;
+    const controller = new AbortController();
+    let objectUrl;
+    previewNewsletterFarmImage(name, token, controller.signal).then(url => {
+      if (controller.signal.aborted) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      objectUrl = url;
+      setPreview({ name, url });
+    }).catch(error => {
+      if (!controller.signal.aborted) setPreviewError(error.message);
+    });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [name, token]);
+
+  async function useImage() {
+    setImporting(true);
+    onError('');
+    try {
+      const { url } = await adminPost(farmMediaPath, token, { name });
+      onUse(url);
+    } catch (error) {
+      onError(error.message);
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  if (result?.configured === false) return <p>A farm media folder has not been configured.</p>;
+  return <div className="admin-newsletter-toolbar" role="group" aria-label="Farm media">
+    <label>Search farm media <input value={search} disabled={disabled || importing}
+      onChange={event => setSearch(event.target.value)}
+      onKeyDown={event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          setQuery(search.trim());
+        }
+      }} /></label>
+    <button type="button" disabled={disabled || importing} onClick={() => setQuery(search.trim())}>Search</button>
+    {loading ? <span role="status">Loading farm images…</span> : result?.images.length ? <>
+      <label>Farm image <select value={name} disabled={disabled || importing}
+        onChange={event => setName(event.target.value)}>
+        <option value="">Choose an image</option>
+        {result.images.map(image => <option key={image} value={image}>{image}</option>)}
+      </select></label>
+      {result.total > result.images.length && <span>Showing {result.images.length} of {result.total}. Search by filename for more.</span>}
+      {preview?.name === name && <img src={preview.url} alt="Selected farm image" width="160" />}
+      {previewError && <span role="status">{previewError}</span>}
+      <button type="button" disabled={disabled || importing || !name || preview?.name !== name} onClick={useImage}>
+        {importing ? 'Adding image…' : 'Use image'}
+      </button>
+    </> : result && <span>No matching farm images.</span>}
+  </div>;
+}
 
 function EditorImage({ node, extension }) {
   const src = usePrivateNewsletterImage(node.attrs.src, extension.options.previewToken);
@@ -97,6 +186,7 @@ function RichNewsletterEditor({ token, html, onChange, disabled, onError }) {
         onClick={() => tool.run(editor.chain().focus()).run()}>{tool.label}</button>)}
       <button type="button" disabled={disabled} onClick={() => openAttachment('link')}>Link</button>
       <button type="button" disabled={disabled} onClick={() => openAttachment('image')}>Image</button>
+      <button type="button" disabled={disabled} onClick={() => openAttachment('farm')}>Farm image</button>
       <button type="button" disabled={disabled} onClick={() => editor.chain().focus().undo().run()}>Undo</button>
       <button type="button" disabled={disabled} onClick={() => editor.chain().focus().redo().run()}>Redo</button>
     </div>
@@ -104,9 +194,13 @@ function RichNewsletterEditor({ token, html, onChange, disabled, onError }) {
       {attachment === 'image' && <label>Image file <input type="file" accept="image/*" onChange={event => setFile(event.target.files[0])} /></label>}
       <label>{attachment === 'link' ? 'Link URL' : 'Image description'} <input value={attachmentValue}
         onChange={event => setAttachmentValue(event.target.value)} /></label>
-      <button type="button" onClick={addAttachment} disabled={uploading || disabled || (attachment === 'image' && !file)}>
+      {attachment === 'farm' ? <FarmImagePicker token={token} disabled={disabled} onError={onError}
+        onUse={src => {
+          editor.chain().focus().setImage({ src, alt: attachmentValue.trim() }).run();
+          setAttachment('');
+        }} /> : <button type="button" onClick={addAttachment} disabled={uploading || disabled || (attachment === 'image' && !file)}>
         {uploading ? 'Uploading…' : attachment === 'link' ? (attachmentValue ? 'Apply link' : 'Remove link') : 'Insert image'}
-      </button>
+      </button>}
       <button type="button" onClick={() => setAttachment('')} disabled={uploading}>Cancel</button>
     </div>}
     <EditorContent editor={editor} />
@@ -116,6 +210,7 @@ function RichNewsletterEditor({ token, html, onChange, disabled, onError }) {
 function CoverImageField({ token, draft, disabled, update, onError }) {
   const src = usePrivateNewsletterImage(draft.coverImage, token);
   const [uploading, setUploading] = useState(false);
+  const [choosingFarmImage, setChoosingFarmImage] = useState(false);
 
   async function changeFile(event) {
     const input = event.target;
@@ -137,6 +232,14 @@ function CoverImageField({ token, draft, disabled, update, onError }) {
     <legend>Cover image</legend>
     {src && <img src={src} alt={draft.coverAlt} />}
     <label>{uploading ? 'Uploading cover…' : 'Choose cover image'} <input type="file" accept="image/*" onChange={changeFile} /></label>
+    <button type="button" onClick={() => setChoosingFarmImage(show => !show)} aria-expanded={choosingFarmImage}>
+      {choosingFarmImage ? 'Close farm media' : 'Choose from farm media'}
+    </button>
+    {choosingFarmImage && <FarmImagePicker token={token} disabled={disabled || uploading} onError={onError}
+      onUse={url => {
+        update('coverImage', url);
+        setChoosingFarmImage(false);
+      }} />}
     {draft.coverImage && <>
       <label>Cover image description <input maxLength={300} value={draft.coverAlt} onChange={event => update('coverAlt', event.target.value)} /></label>
       <button type="button" onClick={() => update('coverImage', null)}>Remove cover</button>

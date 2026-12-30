@@ -5,7 +5,6 @@ import { TurkeyShopping } from './TurkeyShopping.jsx';
 import { TurkeyPickupInfo } from './TurkeyPickupInfo.jsx';
 import { pickupDateLabel, turkeyPickupIntro } from './turkeyPickup.js';
 import { CART_KEY, readCart, saveCart, cartLines, addToCart, turkeyRoute, turkeyLink, rememberCheckoutCart, settleCheckoutCart } from './turkeyCart.js';
-import { buildSubscribeNavLinks } from './subscribeNavigation.js';
 import { readOrderAccess, rememberOrderAccess } from './turkeyOrderAccess.js';
 import './turkey.css';
 
@@ -172,7 +171,7 @@ export function TurkeyStorefront() {
     catch (err) { setError(err.message); }
   }
   return <div className="subscribe-page turkey-page">
-    <DeckPageHeader navLinks={buildSubscribeNavLinks()} />
+    <DeckPageHeader />
     <main>
       {view === 'listing' && !orderId && <section className="subscribe-hero turkey-banner">
         <img className="turkey-banner-image" src={heroImage} width="1580" height="1053" fetchPriority="high"

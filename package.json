@@ -15,6 +15,8 @@
     "db:local:select": "node scripts/local-pricing/selectDatabase.mjs",
     "db:local:down": "docker compose -f compose.pricing-local.yml down",
     "start": "STORE_SERVE_FRONTEND=true npm --prefix apps/api start",
+    "build:staging": "VITE_FARM_STAGING=true npm --prefix design/template/vite-app run build",
+    "start:staging": "node apps/api/farmStaging.js",
     "export:master-pricelist:preview": "node scripts/runStoreExportMasterPricelist.js --dry-run --skip-google",
     "export:master-pricelist": "node scripts/runStoreExportMasterPricelist.js",
     "verify:localline-sync": "npm --prefix apps/api run verify:localline-sync --",

@@ -173,7 +173,7 @@ const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 const CONTENT_EDITOR_ROLES = ["content_editor", "marketing_admin"];
 const ORDER_VIEW_ROLES = ADMIN_ROLE_DEFINITIONS.map((role) => role.key).filter(
-  (roleKey) => !["content_editor", "blog_newsletter_editor"].includes(roleKey)
+  (roleKey) => !["content_editor", "blog_newsletter_editor", "event_editor"].includes(roleKey)
 );
 
 function serializeSiteContentBlock(row) {
@@ -3726,6 +3726,7 @@ router.post("/login", async (req, res) => {
 
     const token = issueAdminToken(user, adminRoles);
 
+    if (req.staffPreviewSignIn) req.staffPreviewSignIn(user.id, res);
     return res.json({
       token,
       user: {

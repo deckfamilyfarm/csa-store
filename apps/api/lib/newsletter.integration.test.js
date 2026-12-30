@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import mysql from 'mysql2/promise';
@@ -46,9 +49,16 @@ test('newsletter separates private editing, local publication and verified Brevo
   await pool.query(`INSERT INTO admin_user_roles (user_id, role_id)
     SELECT 2, id FROM admin_roles WHERE role_key = 'marketing_admin'`);
 
+  const farmMediaDirectory = await mkdtemp(join(tmpdir(), 'csa-newsletter-media-'));
+  t.after(() => rm(farmMediaDirectory, { recursive: true, force: true }));
+  const image = await sharp({ create: { width: 12, height: 14, channels: 3, background: '#177344' } }).png().toBuffer();
+  await writeFile(join(farmMediaDirectory, 'Field photo.png'), image);
+  await writeFile(join(farmMediaDirectory, 'Old contacts.csv'), 'private');
+  await symlink('Field photo.png', join(farmMediaDirectory, 'linked.png'));
+
   const app = express();
   app.use(express.json());
-  const routes = createNewsletterRouters();
+  const routes = createNewsletterRouters(getPool, { farmMediaDirectory });
   app.use('/public', routes.publicRouter);
   app.use('/editor', routes.adminRouter);
   app.get('/operational', requireAdmin, (_req, res) => res.status(204).end());
@@ -69,12 +79,31 @@ test('newsletter separates private editing, local publication and verified Brevo
   assert.equal((await req('/editor/entries?kind=blog', { token: unrelated })).status, 403);
   assert.equal((await req('/operational', { token: editor })).status, 403);
   assert.equal((await req('/operational', { token: unrelated })).status, 204);
-  const image = await sharp({ create: { width: 12, height: 14, channels: 3, background: '#177344' } }).png().toBuffer();
+  const farmMedia = '/editor/farm-media';
+  assert.equal((await req(farmMedia)).status, 401);
+  assert.equal((await req(farmMedia, { token: unrelated })).status, 403);
+  assert.deepEqual(await (await req(farmMedia + '?search=FIELD', { token: editor })).json(), {
+    configured: true, images: ['Field photo.png'], total: 1
+  });
+  assert.deepEqual((await (await req(farmMedia, { token: editor })).json()).images, ['Field photo.png']);
+  const farmPreview = farmMedia + '/preview?name=Field%20photo.png';
+  assert.equal((await req(farmPreview)).status, 401);
+  const previewResponse = await req(farmPreview, { token: editor });
+  assert.equal(previewResponse.status, 200);
+  assert.equal(previewResponse.headers.get('content-type'), 'image/webp');
+  const useFarmImage = name => req(farmMedia, { method: 'POST', token: editor, data: { name } });
+  assert.equal((await useFarmImage('../Field photo.png')).status, 404);
+  assert.equal((await useFarmImage('linked.png')).status, 404);
+  assert.equal((await useFarmImage('Old contacts.csv')).status, 404);
+  const imported = await useFarmImage('Field photo.png');
+  assert.equal(imported.status, 201);
+  const farmImageUrl = (await imported.json()).url;
   const form = new FormData();
   form.set('file', new Blob([image], { type: 'image/png' }), 'photo.png');
   const response = await req('/editor/images', { method: 'POST', token: editor, body: form });
   assert.equal(response.status, 201);
   const { url } = await response.json();
+  assert.equal(url, farmImageUrl);
   const imageId = url.split('/').pop();
   assert.equal((await req(`/public/images/${imageId}`)).status, 404);
   assert.equal((await req(`/editor/images/${imageId}`, { token: editor })).status, 200);

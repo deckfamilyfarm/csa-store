@@ -1,6 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { usesAdminPortal, usesTurkeyStorefront, usesMerchandiseStorefront, usesNewsletterStorefront } from './storefrontRouting.js';
+import { connectedPreviewUrl, previewExperience, usesAdminPortal, usesFarmHomepage, usesTurkeyStorefront, usesMerchandiseStorefront, usesNewsletterStorefront } from './storefrontRouting.js';
+
+test('staff preview aliases choose the intended experience', () => {
+  assert.equal(usesFarmHomepage('https://test.deckfamilyfarm.com/'), true);
+  assert.equal(usesFarmHomepage('https://test.deckfamilyfarm.com/?experience=store'), false);
+  assert.equal(previewExperience('test-subscribe.deckfamilyfarm.com'), 'subscribe');
+  assert.equal(previewExperience('test.subscriptions.deckfamilyfarm.com'), 'subscribe');
+  assert.equal(usesAdminPortal('https://test-admin.deckfamilyfarm.com/'), true);
+  assert.equal(usesTurkeyStorefront('https://test-turkeys.deckfamilyfarm.com/'), true);
+  assert.equal(usesMerchandiseStorefront('https://test-merchandise.deckfamilyfarm.com/'), true);
+  assert.equal(usesNewsletterStorefront('https://test-newsletter.deckfamilyfarm.com/'), true);
+  assert.equal(connectedPreviewUrl('/events', new URL('https://test.subscriptions.deckfamilyfarm.com/')), 'https://test.deckfamilyfarm.com/events');
+});
+
+test('the farm homepage has its own public host and local preview', () => {
+  for (const href of [
+    'https://www.deckfamilyfarm.com/',
+    'https://www.deckfamilyfarm.com/?utm_source=market#contact',
+    'http://localhost:5176/farm',
+    'http://127.0.0.1:5176/farm/#markets'
+  ]) assert.equal(usesFarmHomepage(href), true, href);
+
+  for (const href of [
+    'http://localhost:5176/',
+    'http://localhost:5176/farmers',
+    'http://localhost:5176/farm#/admin',
+    'https://www.deckfamilyfarm.com/#reset-password?token=test',
+    'https://www.deckfamilyfarm.com/?experience=subscribe',
+    'https://www.deckfamilyfarm.com/liability/visitor',
+    'https://store.deckfamilyfarm.com/farm',
+    'https://newsletter.deckfamilyfarm.com/'
+  ]) assert.equal(usesFarmHomepage(href), false, href);
+});
 
 test('newsletter opens on its hostname and local paths while preserving staff and recovery routes', () => {
   for (const url of [

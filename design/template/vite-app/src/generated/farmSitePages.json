@@ -1,0 +1,531 @@
+{
+  "/the-farm": {
+    "title": "THE FARM",
+    "layout": {
+      "kind": "about",
+      "hero": {
+        "type": "photo",
+        "alt": "Young pigs gathered in the grass at Deck Family Farm",
+        "mediaKey": "farm-site/v1/dfb36dafdf3855fc0aaf6955f1ab10b422e4b712b416f9205be28882ae91ffc1.webp"
+      },
+      "intro": [
+        "<p>Since 2004, Deck Family Farm has been cultivating productive land and producing high-quality, nutritious food for our community all year long.</p>",
+        "<p>With over 300 certified organic acres at our home farm in Junction City, we raise six species of animals following intensive grazing practices and regenerative farming methods that are focused on building soil, air and plant health. From animal husbandry to cured meat production, we are involved in every phase of livestock farming.  </p>",
+        "<p>We strive for sustainability in our growing practices and business by holding ourselves accountable to the environment, our customers, and ourselves in a way that honors the past and prepares for the future. Our conservation initiatives have included wetland, riparian, and forest restoration projects.</p>"
+      ],
+      "animals": [
+        {
+          "title": "Grass-fed Cattle",
+          "blocks": [
+            "<p>Deck Family Farm's heritage Galloway beef are raised and finished on certified organic pasture – on 100% grass, herbs, and clover.   During the winter months, our cattle are fed balage, a method for fermenting spring-time forage which provides a high quality diet and consistent rates of gain throughout the year. This results in a beef product that has more beneficial fatty acids (from the 100% forage based diet), is higher in flavor, and maintains tenderness.</p>"
+          ],
+          "photo": {
+            "type": "photo",
+            "alt": "Cattle grazing on pasture",
+            "mediaKey": "farm-site/v1/c517167f3b2c863b136b3f042f83e524d444b2e17738529a6b83b23ee4e30d67.webp"
+          }
+        },
+        {
+          "title": "Heritage Red-Wattle Pigs",
+          "blocks": [
+            "<p>Deck Family Farm pigs root around in open pastures and oak woodlands. Hogs are fed a diet of fresh raw milk, acorns, hazelnuts and our custom-milled grains.  Their well-rounded diet, exercise, and access to pasture results in a high quality, flavorful meat that consistently draws praise from people up and down the Willamette Valley.</p>"
+          ],
+          "photo": {
+            "type": "photo",
+            "alt": "Heritage pigs in tall grass",
+            "mediaKey": "farm-site/v1/b8b33d37bd5d1ea00ba7b46b2e31a5831186b17c20691613d4d49b00f571861e.webp"
+          }
+        },
+        {
+          "title": "Pastured Chickens & Turkeys",
+          "blocks": [
+            "<p>Deck Family Farm pasture-raised roasters and turkeys grazed in fields where up to 20% of their diet is grass, herbs, and clover. Roasters are Cornish-Rock Cross and turkey breedss are Red Bourbon, Narragansett, Bronze, Royal Palm and Blue Slate breeds. Birds are moved daily to fresh forage, keeping them well-fed and happy.  We also raise Bourbon, Bronze, and White Turkeys. All birds are raised on pasture and housed at night to prevent predation.​</p>"
+          ],
+          "photo": {
+            "type": "photo",
+            "alt": "Pastured chickens at the farm",
+            "mediaKey": "farm-site/v1/9c34b91bd53470cf5f2e89ba264b2ec206a8dddba52876d393370dcc91ef13fa.webp"
+          }
+        },
+        {
+          "title": "Organic Pasture-Raised Laying Hens",
+          "blocks": [
+            "<p>Deck Family Farm Certified Organic by Oregon Tilth laying hens are housed in our custom-built mobile hen houses.  We have a mixed flock of Marans, Rhode Island Red Cross, Auracauna, Leghorn and others. They are moved twice/ week 10 months out of the year on pasture.   As our layers roam outside and forage on grass and eat bugs, the eggs are high in Omega-3’s.  Laying hens also play a vital role in our pasture management as they contribute to the fertility of our soils through their manure, as well as help break up parasite life cycles for our other livestock species like cattle, sheep, and pigs.</p>"
+          ],
+          "photo": {
+            "type": "photo",
+            "alt": "Laying hens outside on pasture",
+            "mediaKey": "farm-site/v1/282ce1d5fdee336ee4a88099f3794e6b322c5300c79db660e071765566b894e7.webp"
+          }
+        },
+        {
+          "title": "Spring Lamb",
+          "blocks": [
+            "<p>Deck Family Farm sheep are a mix of Cheviot, Dorset and Suffolk breeds and are raised and rotated on our organic-certified pastures throughout the year, as well as on neighboring farms. They eat a mixed diet of grass, herbs, and clover. ​​​​​​​​</p>"
+          ],
+          "photo": {
+            "type": "photo",
+            "alt": "Flock grazing on pasture",
+            "mediaKey": "farm-site/v1/52ada82d1c4183ccdfc805722aaee777a5f312668a4c922604c079f1bf8f73e9.webp"
+          }
+        }
+      ],
+      "animalLabels": [
+        {
+          "alt": "Animals are raised on open pasture with access to fresh air and natural forage."
+        },
+        {
+          "alt": "Animal welfare certified through the Global Animal Partnership program."
+        },
+        {
+          "alt": "Farming practices protect local watersheds and support wild salmon habitats."
+        },
+        {
+          "alt": "Animals are never fed genetically modified organisms (GMOs)."
+        },
+        {
+          "alt": "Meets USDA Organic standards with no synthetic pesticides, GMOs, or antibiotics."
+        },
+        {
+          "alt": "Feed and diet are completely free of corn."
+        },
+        {
+          "alt": "Animals are not fed soy or soy-based products."
+        }
+      ],
+      "certificates": [
+        {
+          "photo": {
+            "alt": "Salmon Safe Certification Icon: Deck Family Farm – Certified Salmon Safe, promoting water quality and habitat protection."
+          },
+          "blocks": [
+            "<p>Salmon Safe certification is a designation given to farms that meet specific criteria aimed at protecting salmon habitat and water quality. Farms that are certified as Salmon Safe have implemented practices that minimize their impact on salmon and their ecosystems.</p>"
+          ]
+        },
+        {
+          "photo": {
+            "alt": "American Grassfed Certification Icon: Deck Family Farm – Certified American Grassfed, ensuring pasture-raised and grass-fed standards."
+          },
+          "blocks": [
+            "<p>By being certified American Grass-Fed, a farm demonstrates its commitment to sustainable and ethical farming practices. It provides consumers with the assurance that the meat and dairy products from the farm come from animals that have been raised in a natural and humane manner.</p>"
+          ]
+        },
+        {
+          "photo": {
+            "alt": "Oregon Tilth Certification Icon: Deck Family Farm – Certified Organic by Oregon Tilth for sustainable and organic farming practices."
+          },
+          "blocks": [
+            "<p>When a farm is certified organic by Oregon Tilth, it means that the farm has met the organic standards and regulations set by Oregon Tilth, which is a leading organic certification agency. These standards ensure that the farm follows sustainable farming practices, avoids the use of synthetic chemicals, genetically modified organisms (GMOs), and irradiation, and meets the specific requirements set by Oregon Tilth for organic certification.</p>"
+          ]
+        }
+      ],
+      "health": [
+        "<p>You may be turning to organic and regenerative sources of meat because of concerns about what you are eating and how the animals were treated during their lives. This is also the basis for how we do things at Deck Family Farm. We are proud of this and aim to be fully transparent with our customers.</p>",
+        "<p>Herd health is checked 2 times per year by OSU veterinarians. We are very conservative in what is administered to animals and can afford to be conservative given our organic &amp; rotation-grazing practices. These practices keep the animal's metabolic and immunologic systems balanced and functioning naturally.</p>",
+        "<p>So here is a rundown of our general health-care practices for our animals.</p>",
+        "<p>There are no prophylactic antibiotics and no mRNA vaccines.</p>",
+        "<p>Newborn beef:</p>",
+        "<ul>\n<li>\n<p>Vitamins A and D - Calves can sometimes become deficient in first 6 months so we preempt that risk with these vitamins.</p>\n</li>\n<li>\n<p>Mineral supplement BoSe - Selenium is a mineral found in soil. Without it the animal will not develop muscles properly. Willamette Valley soil is “young” meaning it was only recently deposited by volcanic activity and is therefore lacking in naturally occurring selenium, requiring selenium supplementation. This is only required in a few places in the US. After that initial dose at birth, all cattle are provided free choice selenium and other minerals. </p>\n</li>\n</ul>",
+        "<p>Beef:</p>",
+        "<ul>\n<li>\n<p>Antibiotics - if the animal has pneumonia and is in danger of dying or if they have uterine prolapse, antibiotics will be administered. When they are treated this way they are sold at auction as a live animal. We do not sell that animal as meat. The practice of giving prophylactic antibiotics in feed or water is not practiced by our farm.</p>\n</li>\n<li>\n<p>Wormer medicine - If the animal looks thin and has worm infection they will be treated. This is rare at our farm (less than 1% of our cows) because we rotate our cows using high intensity rotational grazing.</p>\n</li>\n</ul>",
+        "<p>Dairy:</p>",
+        "<p>Same as beef treatments plus:</p>",
+        "<ul>\n<li>\n<p>Tuberculosis screening: Dairy cows are tested for TB which involves a small injection titre test</p>\n</li>\n</ul>",
+        "<p>Chicken:</p>",
+        "<ul>\n<li>\n<p>No treatments at all</p>\n</li>\n</ul>",
+        "<p>Pigs (sows and piglets):</p>",
+        "<ul>\n<li>\n<p>Vaccines - Our farm vaccinates to prevent against leptospirosis, parvovirus and erysipelas</p>\n</li>\n</ul>",
+        "<p>Lamb:</p>",
+        "<ul>\n<li>\n<p>We apply de-wormer at 6-months and pre-breeding. We minimize normal de-worming practices by breeding with the goal of creating parasite resistant animals. </p>\n</li>\n</ul>"
+      ]
+    }
+  },
+  "/the-farmily": {
+    "title": "OUR FARMILY",
+    "layout": {
+      "kind": "farmily",
+      "hero": {
+        "type": "photo",
+        "alt": "chicken sunrise.jpg",
+        "mediaKey": "farm-site/v1/db8fbdf6c26d2a268b7ba64cee56e6bdc0527288c0e5c963225282913fa88032.webp"
+      },
+      "sections": [
+        {
+          "title": "Our Story",
+          "blocks": [
+            "<p>John and Christine Deck met at UC Davis in 1986 as undergraduate students. Christine spent most of her time in the beef barn and John in the feedlot. Having lived and worked in industrialized animal production was one of the factors that motivated them to farm in a different, more sustainable, and human way. </p>",
+            "<p>After completing their degrees and growing their family the Decks moved with their 5 children to the Willamette Valley to finally begin their dream of running a family farm. </p>",
+            "<p>Twenty years later the Decks have expanded from a small family farm to a medium size regenerative livestock farm, grazing over 500 Certified Organic acres across the valley, employing 20 full and part time folks, running 8 farmers markets, supplying local grocers with meat and eggs, and offering a full-diet CSA. </p>",
+            "<p>The work is hard but the rewards are endless. We relish contributing to clean air and water, and building nutrient dense soil. These are legacies that make the hard work worth it.</p>"
+          ],
+          "photos": [
+            {
+              "type": "photo",
+              "alt": "2025_Deck_Family_Farm_0089_edited.jpg",
+              "mediaKey": "farm-site/v1/44fa190d0cc828e8c824356f67b56f816ca6b7a0db3d390ddedf5b7730ac7219.webp"
+            }
+          ]
+        },
+        {
+          "title": "Meet the Farm Crew",
+          "blocks": [
+            "<p>We chose farming for our family of seven all those years ago because we yearned for a lifestyle that felt productive and in harmony with nature. Although challenging at times, we enjoy the hard work. We have created a village of like minded people in order to achieve this goal.</p>",
+            "<p>The people who are part of Deck Family Farm are far more than each of our roles as owner, employee, intern, member or customer. We are a family - a farmily. We believe in local, regenerative agriculture and we believe in the importance of sharing these experiences with others in order to build a strong local food system.</p>",
+            "<p>Our guiding principles are rooted in our mission:</p>",
+            "<p>We believe in being truthful,<br />\nwith clarity and compassion, as mindful community<br />\nmembers and active citizens of the Earth.</p>"
+          ],
+          "photos": [
+            {
+              "type": "photo",
+              "alt": "",
+              "mediaKey": "farm-site/v1/ae08a0e14f8dd283a1d573f2559b023c0b9bc744f748b05532eef3a77d2bef09.webp"
+            }
+          ]
+        },
+        {
+          "title": "Farm Education Program",
+          "blocks": [
+            "<p>We are rooted in our purpose to provide our community with wholesome, nutritious food grown and raised ethically and sustainably in the Willamette Valley, while fostering the next generation of farmers. </p>",
+            "<p>Every year, we host interns and apprentices on our farm. They spend 3 months - 2 years learning about all that goes into running a diversified regenerative livestock and vegetable farm. </p>",
+            "<p>If you think you have a future in farming, read through the information on our Intern Program page and reach out to us!</p>"
+          ],
+          "photos": [
+            {
+              "type": "photo",
+              "alt": "",
+              "mediaKey": "farm-site/v1/db4ba7aeb2ce1a216b6cd081ed57c26a2523beaa4ef7f9ef3293aee9a0bbaf8f.webp"
+            }
+          ]
+        },
+        {
+          "title": "Our Community",
+          "blocks": [
+            "<p>We see our farm as part of a larger community - a network of people who are interdependent with each other.  We grow healthy food for our family, friends and farm community.</p>",
+            "<p>Our community of customers are an important part of the farmily. It is only because they are committed to supporting small-scale sustainable farming that we can do our work:</p>",
+            "<p>Produce high-quality food</p>",
+            "<p>Create jobs</p>",
+            "<p>Build soil health.</p>"
+          ],
+          "photos": [
+            {
+              "type": "photo",
+              "alt": "",
+              "mediaKey": "farm-site/v1/15dbab27f5c4a5674ee2147f8d750607e2f13a2dd95c26ca1443e3cda17d7ddb.webp"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "/intern-program": {
+    "title": "Learn to farm with us!",
+    "layout": {
+      "kind": "education",
+      "hero": {
+        "type": "photo",
+        "alt": "",
+        "mediaKey": "farm-site/v1/020bbb86801eb1e92a2d21ca3cee6378cbf12d2fccc618db754b360419479ad6.webp"
+      },
+      "profiles": "To read about past and current students, click on \"People\" on our newsletter page to find profiles of our students.",
+      "intro": "We provide training in animal husbandry and running a successful farming business. Through our intern program we partner with individuals committed to the principles of strong work ethics, environmental stewardship and good business practices. Our model is an inclusive, family-based business where work and learning are a daily practice.",
+      "photos": [
+        {
+          "type": "photo",
+          "alt": "Screenshot 2025-02-05 at 11.50.05 AM.png",
+          "mediaKey": "farm-site/v1/fbbd358417e5ca989d6accdd9a5dc040eff5679555a8dd1de171b3aef661a953.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "",
+          "mediaKey": "farm-site/v1/d2d30d597dd54847f0078b53b36828eb324faea45ef47eaefcd893b99add3826.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "",
+          "mediaKey": "farm-site/v1/eb3aac9aba8afddb214b04fa8300636a02b6d0f96718419e30cf5aa61d5750f5.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "Farmhouse at Deck Family Farm, Junction City, OR – Historic family home on a certified organic farm.",
+          "mediaKey": "farm-site/v1/dee5630c8e373ef07c784a444d09ccf4f183e944b449ae6f1be57dc372a4698b.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "signal-2025-10-20-154307.jpeg",
+          "mediaKey": "farm-site/v1/9e626ce0d9e3bc40994b306101ccc4e61c64238973a3f0d38fd8572620d0e659.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "Farmer fixing a tractor at Deck Family Farm, Junction City, OR – Maintaining equipment for sustainable farming operations.",
+          "mediaKey": "farm-site/v1/bfc164b0dbcca6aca95b54ba5efab3fe71caafcbf6f225a0fdb817ee861154c2.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "",
+          "mediaKey": "farm-site/v1/56cccf5b066d964d482e58bfb83286b30dc2efbc2324dc14f8ae3a05350ea225.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "",
+          "mediaKey": "farm-site/v1/53bc17bcf0a74268205fe6cf666397b2a2a9b7163cec61295781483d61b3629d.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "",
+          "mediaKey": "farm-site/v1/57b0c77f184b7013ce414669fc48caabf34cf4627c90d6c45650596f4376a1d1.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "",
+          "mediaKey": "farm-site/v1/7b0af5b8b703d3d63e13a750185c605512ecbd77f60bf0cfef94c66fcd152391.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "",
+          "mediaKey": "farm-site/v1/5bb0b72b653f51b053ca4d652ac201a89fe569acc04ca202db3ba0b673783ac8.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "",
+          "mediaKey": "farm-site/v1/7656afa16a17630328997172f52d5fbf839a119799af065a78680bf5d8fe80f3.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "deck_farm-17.jpg",
+          "mediaKey": "farm-site/v1/c658604ad22a0cda1d7c1c75159358b50bc1d1213f4596e6023a14ec3c5197f9.webp"
+        }
+      ],
+      "sections": [
+        {
+          "title": "Program overview",
+          "blocks": [
+            "<p>Deck Family Farm Education Program's mission is to train the next generation of farmers in building successful agricultural careers. Our year-round program teaches you how to operate a diversified, profitable farm enterprise—balancing consumer demand for quality products with sound business practices and environmental stewardship.</p>",
+            "<p>This is hands-on business education. You'll master livestock management, equipment operation, market strategy, and the financial systems that make a farm profitable.</p>",
+            "<p>The Operation: 300-500 acres in Western Willamette Valley running multiple revenue streams: Heritage Red Wattle Pork, Heritage Galloway Beef, Pastured Poultry, Sheep, Jersey Dairy, Organic Layer Hens, plus Market Garden production. We're a for-profit business with 20-30 year-round employees. This isn't a homestead—it's a medium scale for-profit farm.</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "We have a very strong work ethic",
+          "blocks": [
+            "<p>The work is not glamorous or easy. While most work is animal husbandry (feeding, grazing and milking) there will be a lot of cleaning up, mucking out and hauling off. You must be able to lift 50lbs. We are looking for folks interested in all aspects of what it takes to keep a family farm running and this will sometimes mean pitching in well after the work day is done.<br />\n <br />\nThe work day generally consists of morning chores, lunch in the afternoon and then back out on the farm for evening chores. We work 8 to 10 hours per day, 5 days per week, tracking hours and granting time off if hour limits are exceeded. We appreciate flexibility depending on seasonal work load​.​</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Internships",
+          "blocks": [
+            "<p>The goal of the Deck Family Farm intern and apprentice program is to train the next generation of farmers. The farm hosts 7-10 interns and apprentices year round. The program is immersive, highly diverse, and grounded in community. Interns participate in all aspects of animal husbandry, nutrition, care, sales and marketing, market garden, dairy operation, value-added product creation, and community building. Farm management, employees, and intern/apprentices work alongside each other, a kind of \"Farmily.\" Lead enterprise managers support the learning experience of the students. A typical week might consist of working a farmers market, milking cows/goats, making butter, yogurt, or cheese, cracking nuts, slopping out pig stalls, helping to bring in newborn lambs, piglets, and calves into the world, running spreadsheets, feeding chickens, collecting eggs, chopping wood, harvesting fruits and vegetables, and preparing a meal for the community. Opportunities at Deck are only limited by the imagination.</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "2025-2026 Positions",
+          "blocks": [
+            "<p>We currently have 2 positions open!<br />\nOne-year internships with room, board and stipend. Interns will rotate in at least two enterprises during the first year, usually in one of the following: Pastured Pork, Raw Jersey Dairy, Vegetables Market Garden, Beef Herd Grazing, Management Intensive grazing, Lamb, Pastured Poultry, and Marketing. Interns will rotate through as many areas of the farm as possible but personal interest, aptitude and availability play a key role in placement. Stipend is paid in advance of the month and is meant to cover incidental expenses while in an educational program. Stipend is a total of $10,000 for the year.</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Experience or Requirements",
+          "blocks": [
+            "<p>No experience required, however applicants must have: a strong work ethic, ability to work long hours, ability to follow directions, willingness to work on interpersonal and communication skills, interest in working with a range of cultures and ages, and the ability to live in community and share community meals. Flexibility, forgiveness and humor!</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Accommodations and meals",
+          "blocks": [
+            "<p>Intern dorm, cottages, cabins, adobe structures. Kitchen, bathroom and laundry access in the main house.  All food provided, community style meals. Meal prep participation.</p>",
+            "<p>We often have a full house of visiting family and friends. Being open to the challenges and joys of a busy home is a must. We share most meals and interns participate with family members in meal prep and clean up. Interns have full access to the bathroom, shower and laundry. We ask that folks bathe regularly, change into clean clothes while in the house, and in general to practice good hygiene in respect of all household members.<br />\n​<br />\nWe love vegetables and try to have them at every meal, however we believe that animals are an intrinsic part of a balanced healthy food system and for this reason we prefer NOT to accommodate strict vegetarian or vegan diets.<br />\n </p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "What you'll master",
+          "blocks": [
+            "<ul>\n<li>\n<p>Livestock Systems: Birth-to-finish pork production, dairy herd management (16-18 cows), 100% grass-fed beef herd management, flock management (120-150 sheep), pastured layer and meat poultry operations</p>\n</li>\n<li>\n<p>Farming Practices: Managed intensive grazing systems, 7-year pasture rotation, nutrient management, composting operations</p>\n</li>\n<li>\n<p>Business Operations: Financial analysis, wholesale accounts, farmers market sales, inventory management, pricing strategy</p>\n</li>\n<li>\n<p>Technical Skills: Milking operations, meat processing coordination, added-value meat and dairy production, machinery maintenance, spreadsheet management, market logistics</p>\n</li>\n</ul>",
+            "<p>The Work: 5-day work weeks, 8-10 hours/day. Days start at 7 AM with an all-farm operations meeting. Physical work includes equipment operation, livestock handling, infrastructure maintenance, harvest, and market prep. You'll work alongside experienced managers running a multi-enterprise commercial farm.</p>",
+            "<p>Career Path: 50% of graduates continue in agriculture careers. Second and third-year students advance to management positions with increased responsibility and leadership roles. This program builds the skillset to launch your own operation or manage large-scale agricultural businesses.</p>",
+            "<p>Certifications &amp; Standards: Certified Organic (Oregon Tilth), AGA Certified, GAP Humane Handling, Salmon Safe. We run government-partnered conservation programs (CREP, EQUIP) and maintain professional agricultural standards.</p>",
+            "<p>Compensation &amp; Housing: Cost of living allowance provided. Modest accommodations (shared housing, cabin, or adobe house). Externship opportunities and research project support available.</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Farm Enterprises are as follows:",
+          "blocks": [
+            "<p>Raw milk dairy: Milking an average of 16-18 cows year round. The herd is held as a cooperative and owned by shareholders who support feed, care and milking of the herd. Butter, cheese, and yogurt along with fresh milk are produced for shareholders.</p>",
+            "<p>Heritage pasture-raised hazelnut-finished pork: Sows farrow in the barn in the winter. Piglets are fed raw milk from the dairy during weaning and finished on hazelnuts. We produce our pigs birth to finish.</p>",
+            "<p>Certified Organic Heritage Galloway beef:  100% Grass fed and finished using management intensive grazing. We have created greater fertility in farm pastures by rotating crops of grains, legumes and grasses and have extended our grazing season to 8-9 months of the year.</p>",
+            "<p>Poultry: Certified Organic heritage layers for eggs, and roasters for meat. All chickens are out on pasture during the day and housed in chicken trailers or tractors at night to prevent predation. Chickens are grazed behind and beside cattle. In addition to their great tasting eggs, the poultry is an integral part of breaking parasite life cycles and bringing fertility to the pastures.</p>",
+            "<p>Sheep: Our mixed breed flock of Cheviot, Dorset and Suffolk ewes ranges between 120-150. Lambs come in early Spring. Much of our grazing for the sheep flock is on leased organic, off-site ground.</p>",
+            "<p>Vegetables: Graziers Garden provides veggies for the Full Farm CSA (FFCSA) and some wholesale accounts.</p>",
+            "<p>Community Supported Agriculture: Full Farm CSA is our retail member store, selling meat, milk, eggs, veg, fruit, nuts, grains, ferments, and more. We sell Deck products as well as listing from other local producers and farmers.</p>",
+            "<p>Marketing: Students participate in all aspects of farm sales including CSA (Community Supported Agriculture) program, farmers markets, wholesale accounts, warehousing and financial analysis.  </p>",
+            "<p>Deck is a for-profit business that strives to maintain a reasonable economy of scale. Our program is substantially rooted in what it takes to run a successful farm business rather than a subsistence homestead.</p>"
+          ],
+          "photos": []
+        }
+      ],
+      "application": {
+        "title": "8 Steps to becoming a Deck Family Farm Intern",
+        "blocks": [
+          "<p>Please read through these steps carefully to understand the process of becoming an intern or apprentice. Feel free to call the farm for questions or clarifications. Thank you for your interest in building a new farm economy!</p>",
+          "<p>Email: <a href=\"mailto:info@deckfamilyfarm.com\">info@deckfamilyfarm.com</a> | Phone: 541-998-4697</p>"
+        ],
+        "photos": []
+      },
+      "steps": [
+        {
+          "title": "Step 1",
+          "blocks": [
+            "<p>Applicant sends email or phone call inquiring about internship potential and they are asked to call Christine Deck for an initial conversation.</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Step 2",
+          "blocks": [
+            "<p>The farm sends candidate an Intern Response Letter, Intern Evaluation Form and Stipend Breakdown Factsheet.</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Step 3",
+          "blocks": [
+            "<p>Candidate submits the following:</p>",
+            "<ul>\n<li>\n<p>Specific dates of interest for the Intern position including requested days off.</p>\n</li>\n<li>\n<p>Answers to questions posed in Intern Response letter.</p>\n</li>\n<li>\n<p>Three professional references including dates of association and what your relationship was with the reference.</p>\n</li>\n</ul>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Step 4",
+          "blocks": [
+            "<p>Farm reviews the response letter &amp; contacts the professional references.</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Step 5",
+          "blocks": [
+            "<p>Phone or in person interview with Farm Manager, Farm Lead, &amp;/or Lead Intern.</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Step 6",
+          "blocks": [
+            "<p>Application goes into review by Farm Management and decision to make an offer is made.</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Step 7",
+          "blocks": [
+            "<p>Farm sends applicant an offer with a list of past and current Deck Farm interns for candidate to review.</p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Step 8",
+          "blocks": [
+            "<p>Candidate accepts offer and sets a date for arrival, yay!</p>"
+          ],
+          "photos": []
+        }
+      ]
+    }
+  },
+  "/dogs": {
+    "title": "Farm Dogs",
+    "layout": {
+      "kind": "dogs",
+      "hero": {
+        "type": "photo",
+        "alt": "Farm puppies at Deck Family Farm, Junction City, OR – Future guardian and retriever dogs raised on our certified organic farm.",
+        "mediaKey": "farm-site/v1/8f5a53121096aabf0f17d054ef54d130ac420b19bebe91b1205f42cd2bae0261.webp"
+      },
+      "intro": [
+        "<p>We have beautiful dogs on the farm who help us to keep track of animals and offer companionship around the farmhouse. A few times per year we have a guardian dog litter or retriever litter available.</p>",
+        "<p>July 2026: Our two litters are fully sold.  </p>"
+      ],
+      "breeds": [
+        {
+          "title": "Livestock Guardians",
+          "blocks": [
+            "<p>Our guardian dogs Maya and Masha are a Pyrenees-dominant cross bred with our Golden Retriever male.  </p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "Golden Retrievers",
+          "blocks": [
+            "<p>Varshava, Mila and Yulia are pure-bread, ACK-registered Golden Retrievers. Varshava and Mila are the cream color and Yulia is a light golden color. </p>"
+          ],
+          "photos": []
+        },
+        {
+          "title": "English Cream Retrievers",
+          "blocks": [
+            "<p>We have two light-colored AKC-registered Golden Retrievers, also known as an English Cream Retriever: Varshava, male, and Mila who is female.</p>"
+          ],
+          "photos": []
+        }
+      ],
+      "gallery": [
+        {
+          "type": "photo",
+          "alt": "Varshava the retriever at Deck Family Farm, Junction City, OR – Farm-raised retriever supporting farm activities and companionship.",
+          "caption": "Varshava",
+          "mediaKey": "farm-site/v1/515f85637b5adb038879b2fc7df2e691bbbf9e510ad359e08f1fcbc57ad81f6a.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "Varshava and Yulia the retrievers at Deck Family Farm, Junction City, OR – Working together as companion dogs on the farm.",
+          "caption": "Varshava & Yulia",
+          "mediaKey": "farm-site/v1/88fd75a4c80c2c4d6029fb8f3cbdecc388d6d95a206f2ccac0a9f3f113c68afd.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "Yulia the retriever at Deck Family Farm, Junction City, OR – Farm-raised retriever known for loyalty and support.",
+          "caption": "Yulia",
+          "mediaKey": "farm-site/v1/9d9d8fb9c2f5026e39b6e9466d7bec08ef39f7a7dd1b3abc97edc84b2dae90c1.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "Varshava the retriever at Deck Family Farm, Junction City, OR – Loyal companion and farm helper.",
+          "caption": "Varshava",
+          "mediaKey": "farm-site/v1/3a3967908fb562c2836707f0025210cd0d2a5a2a06ba5547b3ffb77846a63c19.webp"
+        },
+        {
+          "type": "photo",
+          "alt": "Previous retriever litter group shot at Deck Family Farm, Junction City, OR – Past puppies raised on our certified organic farm.",
+          "caption": "Previous Litter",
+          "mediaKey": "farm-site/v1/be56f6990bc371a5e570da6f802834cc0bc7b4ffbfebf490d81033afcc38f6f5.webp"
+        }
+      ]
+    }
+  },
+  "/land-search": {
+    "title": "Got Land?",
+    "layout": {
+      "kind": "land-search",
+      "hero": {
+        "type": "photo",
+        "alt": "Empty field at Deck Family Farm, Junction City, OR – Seeking additional land to expand regenerative farming practices from Eugene to Portland, OR.",
+        "mediaKey": "farm-site/v1/3c040fca9b4f5d1d2634e070249b59b14870057752792d6b95f27045d38d3ce5.webp"
+      },
+      "intro": [
+        "<p>Can you help us find land so we can continue to feed our community?</p>"
+      ],
+      "need": [
+        "<p>Currently, and partially due to our many conservation practices the farm lacks sufficient graze ground to keep up with market demand. At Deck Family Farm we strive to build reasonable efficiencies and economies of scale for financial resiliency while acknowledging that the lives of the animals we raise and the people we feed are all sacred.</p>"
+      ],
+      "practices": [
+        "<p><br />\nDeck Family Farm practices regenerative agriculture improving soil through nutrient management systems of assessing soil needs, applying composted manures, ash, and lime.  </p>",
+        "<p>We employ a 7 year rotation to graze, renovate and restore pastures. Over the last 20 years the farm has put 1 mile plus of riparian corridors into the Creek Restoration &amp; Enhancement Program (CREP), performed 5 Environment Quality Incentive Programs (EQUIP) projects to sequester and compost manure on farm, and planted over 100,000 trees through the Forest Trust Program.  All forage produced on farm is certified Organic with Oregon Tilth, maintains a humane handling certification with GAP, Good Animal Practices and, is American Grassfed Certified by AGA. </p>"
+      ]
+    }
+  }
+}

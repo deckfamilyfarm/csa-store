@@ -1,0 +1,174 @@
+.subscribe-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgb(255 255 255 / 97%);
+  border-bottom: 1px solid rgb(31 27 23 / 8%);
+  backdrop-filter: blur(8px);
+}
+
+.container.subscribe-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(0.65rem, 2vw, 1.75rem);
+  width: min(1160px, calc(100% - 2rem));
+  padding-block: 0.75rem;
+  position: relative;
+}
+
+.subscribe-wordmark { display: inline-flex; min-width: 0; }
+.subscribe-wordmark-logo {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: clamp(2.65rem, 4.65vw, 3.65rem);
+  object-fit: contain;
+}
+
+.subscribe-auth-link {
+  border: 0;
+  padding: 0.45rem 0;
+  background: transparent;
+  color: var(--field);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.subscribe-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(0.75rem, 1.65vw, 1.4rem);
+  margin-left: auto;
+}
+
+.subscribe-nav-group { position: relative; }
+
+.subscribe-nav-group-title,
+.subscribe-nav-single {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: "Tomarik Extrovert", var(--serif);
+  font-size: clamp(1.05rem, 1.65vw, 1.375rem);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--navy);
+  white-space: nowrap;
+}
+
+.subscribe-nav-group-title {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.subscribe-nav-group-title::after {
+  content: "";
+  flex: none;
+  width: 0.27em;
+  height: 0.27em;
+  margin: 0 0 0.16em 0.42em;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+
+.subscribe-nav-group-links {
+  display: grid;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  min-width: 13rem;
+  gap: 0.1rem;
+  padding: 0.45rem;
+  border: 1px solid rgb(31 27 23 / 11%);
+  border-radius: 0.7rem;
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(31 27 23 / 12%);
+}
+
+.subscribe-nav-group:first-child .subscribe-nav-group-links { left: 0; right: auto; }
+.subscribe-nav-group-links[hidden] { display: none; }
+.subscribe-nav-group-links a {
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.4rem;
+  color: var(--navy);
+  font-family: "Tomarik Extrovert", var(--serif);
+  font-size: 1.05rem;
+  font-synthesis: none;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.subscribe-nav-group-links a:hover { background: var(--mist); }
+.subscribe-header :is(a, button):hover { color: var(--barn); }
+.subscribe-header :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.subscribe-nav-single[aria-current="page"] { text-decoration: underline; text-underline-offset: 0.3em; }
+
+.subscribe-mobile-menu-button {
+  display: none;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(31 27 23 / 18%);
+  border-radius: 50%;
+  background: #fff;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.subscribe-mobile-menu-button span {
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--navy);
+}
+
+.subscribe-mobile-menu-button.open span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.subscribe-mobile-menu-button.open span:nth-child(2) { opacity: 0; }
+.subscribe-mobile-menu-button.open span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
+@media (max-width: 900px) {
+  .subscribe-header { position: relative; }
+  .container.subscribe-header-row { padding-block: 0.55rem; }
+  .subscribe-mobile-menu-button { display: inline-flex; }
+  .subscribe-nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: 75dvh;
+    margin: 0;
+    overflow: auto;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid rgb(31 27 23 / 10%);
+    border-radius: 0 0 0.7rem 0.7rem;
+    background: #fff;
+    box-shadow: 0 12px 24px rgb(31 27 23 / 12%);
+  }
+  .subscribe-nav.mobile-open { display: block; }
+  .subscribe-nav :is(.subscribe-nav-group, .subscribe-nav-single) {
+    width: 100%;
+    border-bottom: 1px solid rgb(31 27 23 / 8%);
+  }
+  .subscribe-nav > :last-child { border-bottom: 0; }
+  .subscribe-nav-group-title { width: 100%; justify-content: space-between; }
+  .subscribe-nav-group-links {
+    position: static;
+    min-width: 0;
+    padding: 0 0 0.4rem;
+    border: 0;
+    box-shadow: none;
+  }
+}
