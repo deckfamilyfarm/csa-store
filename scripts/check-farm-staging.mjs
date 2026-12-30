@@ -2,21 +2,25 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const base = new URL(process.argv[2] || 'http://127.0.0.1:4196');
+const publicReview = process.argv.includes('--public-review');
 const password = process.env.FARM_STAGING_PREVIEW_PASSWORD;
-assert.ok(password, 'Provide the staging preview password via the environment.');
+if (!publicReview) assert.ok(password, 'Provide the staging preview password via the environment.');
 assert.ok(base.protocol === 'https:' || base.hostname === '127.0.0.1' || base.hostname === 'localhost');
-const authorization = 'Basic ' + Buffer.from('preview:' + password).toString('base64');
+const headers = publicReview ? {} : { authorization: 'Basic ' + Buffer.from('preview:' + password).toString('base64') };
 const request = (path, options = {}) => fetch(new URL(path, base), {
-  ...options, headers: { authorization, ...options.headers }, redirect: 'manual', signal: AbortSignal.timeout(10000)
+  ...options, headers: { ...headers, ...options.headers }, redirect: 'manual', signal: AbortSignal.timeout(10000)
 });
 
 const health = await request('/api/health', { headers: { authorization: '' } });
 assert.deepEqual(await health.json(), { ok: true, mode: 'synthetic-staging' });
-for (const path of ['/', '/api/events', '/api/staging/orders']) {
-  assert.equal((await request(path, { headers: { authorization: '' } })).status, 401, path);
+if (!publicReview) {
+  for (const path of ['/', '/api/events', '/api/staging/orders']) {
+    assert.equal((await request(path, { headers: { authorization: '' } })).status, 401, path);
+  }
 }
 const home = await request('/');
 assert.equal(home.status, 200);
+assert.match(home.headers.get('x-robots-tag'), /\bnoindex\b/);
 assert.match(home.headers.get('content-security-policy'), /connect-src 'self'; form-action 'none'; frame-src 'none'/);
 assert.match(await home.text(), /name="farm-release" content="staging"/);
 
@@ -67,4 +71,4 @@ for (const [path, status, destination] of map) {
   await response.body?.cancel();
   checked++;
 }
-console.log(`Staging authentication, synthetic data, 19 blocked routes, and ${checked} reviewed URL responses passed.`);
+console.log(`Staging ${publicReview ? 'password-free review' : 'authentication'}, synthetic data, 19 blocked routes, and ${checked} reviewed URL responses passed.`);

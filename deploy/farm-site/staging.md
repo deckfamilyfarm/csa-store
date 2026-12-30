@@ -11,6 +11,8 @@ The staging service is a separate read-only entry point for the farm website. Re
 - The run command uses a separate server that does not load production modules or a shared env file. The build uses a separate frontend entry point without the production checkout or Brevo components. Keep all provider credentials and scheduled jobs out of the app.
 - Health checks use `/api/health`. All other routes require preview authentication. Run `node scripts/check-farm-staging.mjs https://<app-host>` with the preview password in the environment. The check covers synthetic records, blocked writes and provider endpoints, and the reviewed URL map. Off-site production redirects appear as a response header instead of navigating out of staging.
 
+For password-free sharing of the synthetic site, set the app's runtime `FARM_STAGING_PUBLIC_REVIEW` to `true`. The entire preview can then be opened by anyone with the URL. The `noindex` header, synthetic database checks, and write blocks still apply. Run `node scripts/check-farm-staging.mjs https://<app-host> --public-review` with no credentials. Remove the setting to restore preview authentication.
+
 ## Scheduled jobs on App Platform
 
 In the app, choose **Add components → Create resources from source code**. Select the job’s branch, set its **Run Command**, then set **Job Trigger → On a schedule**. For a daily 7 a.m. Pacific run, use `0 7 * * *` with the `America/Los_Angeles` time zone. The app spec supports both fields directly:

@@ -8,8 +8,11 @@ import { farmLegacyRoutes } from './lib/farmLegacyRoutes.js';
 
 const buildDir = new URL('../../design/template/vite-app/dist-staging/', import.meta.url);
 const index = fileURLToPath(new URL('index.html', buildDir));
+const publicReview = process.env.FARM_STAGING_PUBLIC_REVIEW === 'true';
 const previewPassword = process.env.FARM_STAGING_PREVIEW_PASSWORD;
-if (!previewPassword || previewPassword.length < 24) throw new Error('Set a separate staging preview password (at least 24 characters).');
+if (!publicReview && (!previewPassword || previewPassword.length < 24)) {
+  throw new Error('Set a separate staging preview password (at least 24 characters).');
+}
 if (!(await readFile(index, 'utf8')).includes('name="farm-release" content="staging"')) {
   throw new Error('Build the staging frontend before running this service.');
 }
@@ -37,7 +40,7 @@ app.use((_req, res, next) => {
 });
 app.get('/api/health', (_req, res) => res.json({ ok: true, mode: 'synthetic-staging' }));
 app.use((req, res, next) => {
-  if (!timingSafeEqual(digest(req.get('authorization') || ''), expectedAuth)) {
+  if (!publicReview && !timingSafeEqual(digest(req.get('authorization') || ''), expectedAuth)) {
     return res.set('WWW-Authenticate', 'Basic realm="Farm staging"').sendStatus(401);
   }
   if (!['GET', 'HEAD'].includes(req.method)) {
