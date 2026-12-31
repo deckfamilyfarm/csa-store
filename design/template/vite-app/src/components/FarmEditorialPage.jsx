@@ -1,5 +1,6 @@
 import React from "react";
 import { farmSiteMediaUrl } from "./farmSiteMedia.js";
+import { updateArchivedFullFarmCopy } from "../farmBuying.js";
 import { farmStaging } from "../farmStagingMode.js";
 import { getFarmHomeUrl, getFarmPageUrl, getNewsletterMenuUrl } from "./subscribeNavigation.js";
 import "./farmEditorialPage.css";
@@ -11,7 +12,7 @@ function Photo({ photo, eager = false }) {
 
 function ArchiveCopy({ blocks }) {
   // The import script sanitizes each retained block before it is written to the local preview.
-  const html = blocks.join("");
+  const html = updateArchivedFullFarmCopy(blocks.join(""));
   return <div className="farm-editorial-copy" dangerouslySetInnerHTML={{ __html: farmStaging ? html.replace(/ href="mailto:[^"]*"/gi, "") : html }} />;
 }
 

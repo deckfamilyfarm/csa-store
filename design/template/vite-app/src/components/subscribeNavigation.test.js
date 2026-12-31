@@ -13,6 +13,7 @@ test('all shared menus link directly to the live CSA shop, merchandise, subscrib
           `${origin.startsWith('http:') ? origin : 'https://www.deckfamilyfarm.com'}/${path}`);
       }
       const menu = buildSubscribeNavLinks();
+      assert.ok(menu.find(link => link.label === 'Full Farm')?.children.some(link => link.label === 'Subscribe'));
       const shop = menu.find(link => link.label === 'Shop');
       assert.deepEqual(shop.children.map(({ label }) => label), ['Full Farm Shopping', 'Merchandise']);
       assert.equal(shop.children[0].href, 'https://fullfarmcsa.deckfamilyfarm.com/');

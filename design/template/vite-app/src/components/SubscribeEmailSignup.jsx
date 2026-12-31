@@ -10,7 +10,7 @@ export function SubscribeEmailSignupLink() {
 
   return (
     <a className="button" href={`${getSubscribeHostUrl()}#${SIGNUP_SECTION_ID}`}>
-      Get Full Farm CSA emails
+      Get Full Farm emails
     </a>
   );
 }
@@ -45,12 +45,12 @@ export function SubscribeEmailSignup() {
       ref={sectionRef}
     >
       <div className="container">
-        <h2 className="h2" id="email-updates-title">Get Full Farm CSA emails</h2>
+        <h2 className="h2" id="email-updates-title">Get Full Farm emails</h2>
         <p>Get farm news, CSA updates, and seasonal announcements by email.</p>
         <a href={hostedUrl} target="_blank" rel="noreferrer">
           Open signup form in a new tab
         </a>
-        <iframe src={embedUrl} title="Full Farm CSA email signup form" loading="lazy" />
+        <iframe src={embedUrl} title="Full Farm email signup form" loading="lazy" />
       </div>
     </section>
   );

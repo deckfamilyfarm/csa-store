@@ -433,7 +433,7 @@ export function AdminSquareSection({
         <div>
           <div className="title">Square product scope</div>
           <div className="small">
-            {matchesOnly ? "Default: Deck Enterprises (Deck Family Farm, Hyland, and Creamy Cow)." : "Default: Deck Family Farm, Hyland Processing, and Full Farm CSA tote bags."}
+            {matchesOnly ? "Default: Deck Enterprises (Deck Family Farm, Hyland, and Creamy Cow)." : "Default: Deck Family Farm, Hyland Processing, and Full Farm tote bags."}
           </div>
           {includeAllProducts ? (
             <div className="small square-scope-warning">

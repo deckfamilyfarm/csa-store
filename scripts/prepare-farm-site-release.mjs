@@ -3,6 +3,7 @@ import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import sharp from 'sharp';
+import { updateArchivedFullFarmCopy } from '../design/template/vite-app/src/farmBuying.js';
 
 const fromApi = createRequire(new URL('../apps/api/package.json', import.meta.url));
 const sanitizeHtml = fromApi('sanitize-html');
@@ -53,7 +54,7 @@ async function media(relativePath, sourcePage) {
 }
 
 function safeCopy(html) {
-  return sanitizeHtml(html, {
+  return sanitizeHtml(updateArchivedFullFarmCopy(html), {
     allowedTags: ['p','br','strong','b','em','i','u','a','ul','ol','li','h2','h3','h4','h5','h6','blockquote','div','section'],
     allowedAttributes: { a: ['href'] },
     allowedSchemes: ['mailto'],

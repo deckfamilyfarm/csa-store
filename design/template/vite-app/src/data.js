@@ -1,4 +1,4 @@
-export const brand = "Full Farm CSA at Deck Family Farm";
+export const brand = "Full Farm at Deck Family Farm";
 
 export const hero = {
   eyebrow: "Market to table",

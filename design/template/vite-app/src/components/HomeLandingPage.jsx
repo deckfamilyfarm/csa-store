@@ -207,14 +207,14 @@ export function HomeLandingPage({
               "hero",
               "body",
               "Shop pasture-raised meat, raw dairy, seasonal produce, pantry staples, and partner-farm foods in one weekly catalog."
-            ) : 'A new way to shop from Deck Family Farm and our community of local producers is on its way. In the meantime, explore Full Farm CSA or reserve your holiday turkey.'}
+            ) : 'A new way to shop from Deck Family Farm and our community of local producers is on its way. In the meantime, explore Full Farm or reserve your holiday turkey.'}
           </p>
           <div className="home-store-actions">
             <a className="button" href={showProducts ? '#shop' : subscriptionStoreUrl()}>
-              {showProducts ? copy("hero", "primaryButton", "Shop the catalog") : 'Shop Full Farm CSA'}
+              {showProducts ? copy("hero", "primaryButton", "Shop the catalog") : 'Shop Full Farm'}
             </a>
             <a className="button home-store-hero-button-alt" href={showProducts ? '#boxes' : subscribeUrl}>
-              {showProducts ? copy("hero", "secondaryButton", "Build a box") : 'Explore Full Farm CSA'}
+              {showProducts ? copy("hero", "secondaryButton", "Build a box") : 'Explore Full Farm'}
             </a>
           </div>
         </div>

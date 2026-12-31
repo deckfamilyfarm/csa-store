@@ -39,10 +39,11 @@ test('homepage and signup send membership and guest shopping facts before JavaSc
   const home = await fetchPage('/?utm_source=test');
   assert.equal(home.status, 200);
   assert.match(home.body, /<h1>Feeding our community since 2004<\/h1>/);
-  assert.match(home.body, /support our community\.<\/p><h2>Shop Full Farm CSA<\/h2>/);
+  assert.match(home.body, /support our community\.<\/p><h2>Shop Full Farm<\/h2>/);
   assert.match(home.body, />Full Farm Shopping<\/a>/);
   assert.match(home.body, />Merchandise<\/a>/);
   assert.match(home.body, /year-round, direct-purchase membership/);
+  assert.doesNotMatch(home.body, /Full Farm CSA/);
   assert.match(home.body, /grocery credit each month.*carry unused credit forward/);
   assert.match(home.body, /href="https:\/\/fullfarmcsa\.deckfamilyfarm\.com\/guest">Shop as a Guest/);
   assert.match(home.body, /href="https:\/\/subscribe\.deckfamilyfarm\.com\/">Join Full Farm/);
@@ -53,7 +54,9 @@ test('homepage and signup send membership and guest shopping facts before JavaSc
   assert.equal(home.headers['X-Robots-Tag'], undefined);
 
   const signup = await fetchPage('/', subscribeHost);
-  assert.match(signup.body, /<h1>Join Full Farm CSA<\/h1>/);
+  assert.match(signup.body, /<h1>Join Full Farm<\/h1>/);
+  assert.match(signup.body, /community-supported agriculture \(CSA\) program/);
+  assert.doesNotMatch(signup.body, /Full Farm CSA/);
   assert.match(signup.body, /rel="canonical" href="https:\/\/subscribe\.deckfamilyfarm\.com\/">/);
   assert.match(signup.body, /href="https:\/\/www\.deckfamilyfarm\.com\/delivery"/);
   assert.equal((await fetchPage('/subscribe')).unhandled, true);
@@ -80,7 +83,7 @@ test('delivery city pages have canonical paths, specific service facts and consi
     assert.match(body, pickup);
     assert.match(body, cutoff);
     assert.match(body, /Check your address/);
-    assert.match(body, /CSA pickup is free/);
+    assert.match(body, /Pickup is free/);
     assert.equal(body.includes('Standard home delivery is $20'), hasHomeDelivery);
   }
   assert.equal((await fetchPage('/delivery/bend')).status, 404);

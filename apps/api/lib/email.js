@@ -180,7 +180,7 @@ function buildSubscriptionRequestIntro() {
       "Look for the subscription confirmation email within 24 hours with full description of how to place your first order.",
     questions:
       "Questions? If you have any questions please don't hesitate to call or text us at 541-321-0925.",
-    signoff: "Sincerely,\n\nFull Farm CSA"
+    signoff: "Sincerely,\n\nFull Farm"
   };
 }
 

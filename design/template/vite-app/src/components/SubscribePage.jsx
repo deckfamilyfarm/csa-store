@@ -102,6 +102,7 @@ const DROP_SITE_REFERRAL_SOURCE = "Drop site host or pickup site";
 const COMMUNITY_EVENT_REFERRAL_SOURCE = "Community event";
 const FARM_PARTNER_REFERRAL_SOURCE = "Farm partner or local business";
 const OTHER_REFERRAL_SOURCE = "Other";
+const FULL_FARM_WEBSITE_REFERRAL_SOURCE = "Full Farm CSA website";
 
 const REFERRAL_SOURCE_OPTIONS = [
   FARMERS_MARKET_REFERRAL_SOURCE,
@@ -112,7 +113,7 @@ const REFERRAL_SOURCE_OPTIONS = [
   "Facebook",
   "Email newsletter",
   "Deck Family Farm website",
-  "Full Farm CSA website",
+  FULL_FARM_WEBSITE_REFERRAL_SOURCE,
   "Local Line / online store",
   DROP_SITE_REFERRAL_SOURCE,
   COMMUNITY_EVENT_REFERRAL_SOURCE,
@@ -1079,6 +1080,7 @@ export function SubscribePage({
               <p className="subscribe-lede subscribe-welcome-line">
                 {copy("hero", "welcomeLine", "We are happy you're here.")}
               </p>
+              <p>{membershipPage.definition}</p>
               <div className="subscribe-member-shop-cta">
                 <a className="button subscribe-member-shop-button" href={guestShopUrl()} onClick={() => trackFarmJourneyClick("shop_click")}>
                   Shop as a Guest
@@ -1205,13 +1207,13 @@ export function SubscribePage({
                     </p>
                   )}
                   {status.newsletterSignup === "received" ? (
-                    <p>If your mailing-list signup needs confirmation, check your inbox for an email from Full Farm CSA.</p>
+                    <p>If your mailing-list signup needs confirmation, check your inbox for an email from Full Farm.</p>
                   ) : null}
                   {status.newsletterSignup === "unavailable" ? (
                     <p>
                       We couldn’t confirm your mailing-list request.
                       {newsletterSignupUrl ? (
-                        <> You can also <a href={newsletterSignupUrl}>sign up for Full Farm CSA emails</a>.</>
+                        <> You can also <a href={newsletterSignupUrl}>sign up for Full Farm emails</a>.</>
                       ) : null}
                     </p>
                   ) : null}
@@ -1439,7 +1441,7 @@ export function SubscribePage({
                         checked={Boolean(form.isFarmEmployee)}
                         onChange={(event) => updateField("isFarmEmployee", event.target.checked)}
                       />
-                      <span>I am an employee of Deck Family Farm, Full Farm CSA, or Creamy Cow LLC.</span>
+                      <span>I am an employee of Deck Family Farm, Full Farm CSA LLC, or Creamy Cow LLC.</span>
                     </label>
                   </div>
 
@@ -1454,7 +1456,7 @@ export function SubscribePage({
                         <option value="">Select one</option>
                         {REFERRAL_SOURCE_OPTIONS.map((source) => (
                           <option key={source} value={source}>
-                            {source}
+                            {source === FULL_FARM_WEBSITE_REFERRAL_SOURCE ? "Full Farm website" : source}
                           </option>
                         ))}
                       </select>
@@ -1517,7 +1519,7 @@ export function SubscribePage({
                       checked={form.newsletterOptIn}
                       onChange={(event) => updateField("newsletterOptIn", event.target.checked)}
                     />
-                    <span>Yes, email me Full Farm CSA newsletters, farm updates, and reminders (optional).</span>
+                    <span>Yes, email me Full Farm newsletters, farm updates, and reminders (optional).</span>
                   </label>
 
                   <div className="button-row">

@@ -7,7 +7,7 @@ const topics = {
   general: { to: generalInbox, subject: 'General farm inquiry' },
   education: { to: generalInbox, subject: 'Farm Education inquiry' },
   dogs: { to: generalInbox, subject: 'Farm Dogs inquiry' },
-  csa: { to: 'fullfarmcsa@deckfamilyfarm.com', subject: 'Full Farm CSA inquiry' }
+  csa: { to: 'fullfarmcsa@deckfamilyfarm.com', subject: 'Full Farm inquiry' }
 };
 const inquiry = z.object({
   topic: z.enum(['general', 'education', 'dogs', 'csa']),

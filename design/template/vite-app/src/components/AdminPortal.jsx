@@ -6,7 +6,7 @@ export function AdminPortal() {
   const [sessionTarget, setSessionTarget] = useState(null);
 
   useEffect(() => {
-    document.title = 'Full Farm CSA Admin';
+    document.title = 'Full Farm Admin';
     // Preserve the existing Timesheets launch flow. Consume its token before
     // mounting the panel so it reads the session once and logout cannot replay it.
     const url = new URL(window.location.href);
@@ -28,8 +28,8 @@ export function AdminPortal() {
       <main>
         <div className="utility-bar admin-header">
           <div className="brand">
-            <img src="/images/full-farm-csa-logo.png" alt="Full Farm CSA" />
-            <span className="brand-title">Full Farm CSA Admin</span>
+            <img src="/images/subscribe-footer-logo.avif" alt="" />
+            <span className="brand-title">Full Farm Admin</span>
           </div>
           <div className="admin-header-session" ref={setSessionTarget} />
         </div>

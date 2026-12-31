@@ -47,7 +47,7 @@ function structuredData(page) {
     const names = page.kind === 'city' ? [page.name] : deliveryCities.map(city => city.name);
     graph.push({
       '@type': 'Service',
-      name: page.kind === 'membership' ? 'Full Farm CSA membership' : page.heading,
+      name: page.kind === 'membership' ? 'Full Farm membership' : page.heading,
       description: page.description,
       provider: { '@id': business['@id'] },
       url: page.canonical,
@@ -70,9 +70,10 @@ function pageBody(page, { homeHref, joinHref, farmPageHref, guestHref, addressHr
     link(page.kind === 'home' ? deliveryHref : addressHref, page.kind === 'home' ? 'See delivery and pickup in your city' : 'Check your address')
   ]);
   let body = page.kind === 'home'
-    ? paragraph(homePage.mission) + '<h2>Shop Full Farm CSA</h2>' + paragraph(homePage.intro)
+    ? paragraph(homePage.mission) + `<h2>${escape(homePage.shoppingHeading)}</h2>` + paragraph(homePage.intro)
     : paragraph(page.intro || homePage.intro);
   if (page.kind === 'home' || page.kind === 'membership') {
+    if (page.kind === 'membership') body += paragraph(membershipPage.definition);
     body += paragraph(homePage.membership);
     body += actions;
     body += `<h2>Delivery &amp; Pickup</h2>${paragraph(deliveryPage.intro)}`;

@@ -69,7 +69,7 @@ function hasBackendAccess(user) {
 }
 
 function LoadingPanel({
-  eyebrow = "Full Farm CSA",
+  eyebrow = "Full Farm",
   title = "Loading...",
   detail = "Opening this section."
 }) {
@@ -452,14 +452,14 @@ export function Storefront() {
   const showMemberCart = showProducts && isMember && !isAdminView && !isResetPasswordView;
 
   useEffect(() => {
-    let title = "Full Farm CSA";
+    let title = "Full Farm";
     if (isAdminView) title = "CSA Store Admin";
     else if (isLiabilityView) title = "Deck Family Farm Liability Release";
     else if (isDropsitesView) title = "Full Farm Dropsites";
     else if (isResetPasswordView) title = "Set Password";
     else if (isAccountView) title = "Full Farm Member Account";
     else if (experienceMode === "subscribe" || view === "subscribe") {
-      title = "Full Farm Subscribe Page";
+      title = "Join Full Farm | Deck Family Farm";
     } else if (isPublicHomeView) {
       title = "Deck Family Farm Storefront";
     }
@@ -792,8 +792,8 @@ export function Storefront() {
         {isAdminView || (experienceMode !== "subscribe" && experienceMode !== "dropsites" && view !== "subscribe" && !isAccountView && !isLiabilityView && !isDropsitesView && !isPublicHomeView) ? (
           <div className={`utility-bar${isAdminView ? " admin-header" : ""}`}>
             <div className="brand">
-              <img src="/images/full-farm-csa-logo.png" alt={brand} />
-              <span className="brand-title">Full Farm CSA</span>
+              <img src="/images/subscribe-footer-logo.avif" alt={brand} />
+              <span className="brand-title">Full Farm</span>
             </div>
             {isAdminView && <div className="admin-header-session" ref={setAdminSessionTarget} />}
             {showMemberCart ? (

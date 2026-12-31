@@ -129,7 +129,7 @@ export function NewsletterStorefront() {
       {!reading && !invalid && <div className={`newsletter-hero newsletter-hero-${kind}`}>
         <div className="container newsletter-hero-copy">
           <h1>{title}</h1>
-          <p>{kind === 'issue' ? 'Past issues of the Full Farm CSA newsletter.' : 'Stories, recipes, and updates from Deck Family Farm.'}</p>
+          <p>{kind === 'issue' ? 'Past issues of the Full Farm newsletter.' : 'Stories, recipes, and updates from Deck Family Farm.'}</p>
         </div>
       </div>}
       <div className={`newsletter-frame newsletter-main${kind === 'issue' ? ' newsletter-main-issues' : ''}`}>

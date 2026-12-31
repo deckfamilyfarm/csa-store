@@ -88,7 +88,7 @@ export function buildSubscribeNavLinks({ newsletterCurrent = false } = {}) {
       ]
     },
     {
-      label: "Full Farm CSA",
+      label: "Full Farm",
       children: [
         { label: "Subscribe", href: getSubscribeHostUrl() },
         { label: "Delivery & Pickup", href: getFarmPageUrl(DELIVERY_PATH) },

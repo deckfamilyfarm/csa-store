@@ -6,7 +6,7 @@ const topics = [
   ["general", "General farm inquiry"],
   ["education", "Farm Education"],
   ["dogs", "Farm Dogs"],
-  ["csa", "Full Farm CSA"]
+  ["csa", "Full Farm"]
 ];
 
 export function FarmContactForm() {

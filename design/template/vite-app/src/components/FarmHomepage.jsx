@@ -153,7 +153,7 @@ export default function FarmHomepage() {
 
         <section className="farm-intro farm-section" aria-labelledby="farm-intro-title">
           <div className="container">
-            <h2 id="farm-intro-title">Shop Full Farm CSA</h2>
+            <h2 id="farm-intro-title">{homePage.shoppingHeading}</h2>
             <p>{homePage.intro}</p>
             <p>{homePage.membership}</p>
             <div className="farm-actions">
@@ -169,7 +169,7 @@ export default function FarmHomepage() {
             <img className="farm-csa-photo" src={homePhoto("csa-produce")} alt="Fresh parsley, peppers, and squash from the farm"
               width="1076" height="1100" loading="lazy" />
             <div className="farm-csa-copy">
-              <img className="farm-seal" src="/images/full-farm-csa-logo.png" alt="" width="88" height="88" loading="lazy" />
+              <img className="farm-seal" src="/images/subscribe-footer-logo.avif" alt="" width="88" height="88" loading="lazy" />
               <h2 id="farm-csa-title">Delivery &amp; Pickup</h2>
               <p>Choose home delivery where available or a free pickup site. We serve Portland, Corvallis, Junction City, Salem and Eugene.</p>
               <div className="farm-actions">
@@ -239,7 +239,7 @@ export default function FarmHomepage() {
             </address>
             {!farmStaging && <>
               <p>General, Education and Farm Dogs<br /><a href="mailto:info@deckfamilyfarm.com">info@deckfamilyfarm.com</a></p>
-              <p>Full Farm CSA<br /><a href="mailto:fullfarmcsa@deckfamilyfarm.com">fullfarmcsa@deckfamilyfarm.com</a></p>
+              <p>Full Farm<br /><a href="mailto:fullfarmcsa@deckfamilyfarm.com">fullfarmcsa@deckfamilyfarm.com</a></p>
             </>}
           </div>
           <FarmContactForm />
