@@ -49,19 +49,6 @@ function categoryMatchesProduct(category, product) {
   return normalizeCategoryName(product.category) === normalizeCategoryName(category.name);
 }
 
-function buildLiabilityReleaseUrl(slug) {
-  if (typeof window === "undefined") return `/liability/${slug}`;
-  try {
-    const url = new URL(window.location.origin);
-    url.pathname = `/liability/${slug}`;
-    url.search = "";
-    url.hash = "";
-    return url.toString();
-  } catch (_error) {
-    return `/liability/${slug}`;
-  }
-}
-
 function productImage(product, fallback = DEFAULT_PRODUCT_IMAGE) {
   return (
     product?.imageUrl ||
@@ -183,9 +170,6 @@ export function HomeLandingPage({
   const boxLead = boxProducts[0] || null;
   const vendorCount = catalog?.vendors?.length || 0;
   const activeProducts = activeGroup ? activeGroup.products : featuredProducts.slice(0, 8);
-  const visitorLiabilityReleaseUrl = useMemo(() => buildLiabilityReleaseUrl("visitor"), []);
-  const horseLiabilityReleaseUrl = useMemo(() => buildLiabilityReleaseUrl("horse"), []);
-  const firearmLiabilityReleaseUrl = useMemo(() => buildLiabilityReleaseUrl("firearm"), []);
 
   const copy = (section, field, fallback) =>
     getSiteContentValue(siteContent, "home", section, field, fallback);
@@ -435,11 +419,7 @@ export function HomeLandingPage({
         </div>
       </section>
 
-      <SubscribeFooter
-        visitorLiabilityReleaseUrl={visitorLiabilityReleaseUrl}
-        horseLiabilityReleaseUrl={horseLiabilityReleaseUrl}
-        firearmLiabilityReleaseUrl={firearmLiabilityReleaseUrl}
-      />
+      <SubscribeFooter />
     </div>
   );
 }

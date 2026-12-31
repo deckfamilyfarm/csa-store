@@ -8,7 +8,7 @@ import { isLocalStorefrontHost } from '../storefrontRouting.js';
 import { DeckPageHeader } from './DeckPageHeader.jsx';
 import { NewsletterArticle } from './NewsletterArticle.jsx';
 import { SubscribeFooter } from './SubscribeFooter.jsx';
-import { getSubscribeHostUrl, PUBLIC_NEWSLETTER_URL } from './subscribeNavigation.js';
+import { PUBLIC_NEWSLETTER_URL } from './subscribeNavigation.js';
 import './newsletter.css';
 
 function routeFor(location) {
@@ -120,7 +120,6 @@ export function NewsletterStorefront() {
     document.title = `${data?.entry?.title || title} | Deck Family Farm`;
   }, [data, title]);
 
-  const liabilityUrl = slug => new URL(`/liability/${slug}`, getSubscribeHostUrl()).href;
 
   return <div className="subscribe-page newsletter-site">
     <NewsletterHeader kind={kind} latest={latest} />
@@ -158,10 +157,6 @@ export function NewsletterStorefront() {
           </>}
       </div>
     </main>
-    <SubscribeFooter
-      visitorLiabilityReleaseUrl={liabilityUrl('visitor')}
-      horseLiabilityReleaseUrl={liabilityUrl('horse')}
-      firearmLiabilityReleaseUrl={liabilityUrl('firearm')}
-    />
+    <SubscribeFooter />
   </div>;
 }

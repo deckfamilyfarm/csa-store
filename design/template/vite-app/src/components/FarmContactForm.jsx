@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { farmStaging } from "../farmStagingMode.js";
 
 const apiBase = (import.meta.env.VITE_API_BASE || "/api").replace(/\/$/, "");
 const topics = [
@@ -9,7 +8,7 @@ const topics = [
   ["csa", "Full Farm"]
 ];
 
-export function FarmContactForm() {
+export function FarmContactForm({ titleId }) {
   const requestedTopic = new URLSearchParams(window.location.search).get("inquiry");
   const [state, setState] = useState({ pending: false });
   const initialTopic = topics.some(([value]) => value === requestedTopic) ? requestedTopic : "general";
@@ -34,8 +33,7 @@ export function FarmContactForm() {
     }
   }
 
-  if (farmStaging) return <p>Contact submissions are disabled in staging.</p>;
-  return <form className="farm-contact-form" aria-labelledby="farm-contact-title" onSubmit={submit}>
+  return <form className="farm-contact-form" aria-labelledby={titleId} onSubmit={submit}>
     <label>Inquiry topic<select name="topic" defaultValue={initialTopic}>
       {topics.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
     </select></label>

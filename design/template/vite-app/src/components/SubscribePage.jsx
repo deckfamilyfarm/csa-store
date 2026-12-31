@@ -17,8 +17,7 @@ import {
   DELIVERY_MAP_URL,
   getDropsitesHostUrl,
   getFarmPageUrl,
-  guestShopUrl,
-  subscriptionStoreUrl
+  guestShopUrl
 } from "./subscribeNavigation.js";
 
 const DROP_SITE_SHOP_VIDEO_URL = "https://www.youtube.com/shorts/NF7O3E1-WeM";
@@ -541,44 +540,13 @@ function DropSiteTable({ title, orderWindow, sites = [], showDay = false }) {
   );
 }
 
-function buildLiabilityReleaseUrl(slug, portalBaseHref) {
-  try {
-    const baseOrigin =
-      typeof window !== "undefined" ? window.location.origin : "https://fullfarmcsa.deckfamilyfarm.com";
-    const url = new URL(portalBaseHref || baseOrigin, baseOrigin);
-    url.pathname = `/liability/${slug}`;
-    url.search = "";
-    url.hash = "";
-    return url.toString();
-  } catch (_error) {
-    return `/liability/${slug}`;
-  }
-}
-
 export function SubscribePage({
   dropSites = [],
-  portalBaseUrl,
   isLoggedIn = false,
   onAuthAction = null,
   siteContent = {}
 }) {
   const allFaqs = useMemo(() => FAQS, []);
-  const portalBaseHref = useMemo(
-    () => String(portalBaseUrl || subscriptionStoreUrl()).replace(/#.*$/, "").replace(/\/+$/, ""),
-    [portalBaseUrl]
-  );
-  const visitorLiabilityReleaseUrl = useMemo(
-    () => buildLiabilityReleaseUrl("visitor", portalBaseHref),
-    [portalBaseHref]
-  );
-  const horseLiabilityReleaseUrl = useMemo(
-    () => buildLiabilityReleaseUrl("horse", portalBaseHref),
-    [portalBaseHref]
-  );
-  const firearmLiabilityReleaseUrl = useMemo(
-    () => buildLiabilityReleaseUrl("firearm", portalBaseHref),
-    [portalBaseHref]
-  );
   const siteOptions = useMemo(
     () =>
       dropSites
@@ -1896,11 +1864,7 @@ export function SubscribePage({
         </div>
       ) : null}
 
-      <SubscribeFooter
-        visitorLiabilityReleaseUrl={visitorLiabilityReleaseUrl}
-        horseLiabilityReleaseUrl={horseLiabilityReleaseUrl}
-        firearmLiabilityReleaseUrl={firearmLiabilityReleaseUrl}
-      />
+      <SubscribeFooter />
     </div>
   );
 }

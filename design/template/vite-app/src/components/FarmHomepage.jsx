@@ -1,15 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { isLocalStorefrontHost } from "../storefrontRouting.js";
 import { DeckPageHeader } from "./DeckPageHeader.jsx";
-import { FarmContactForm } from "./FarmContactForm.jsx";
-import { farmSiteMediaUrl } from "./farmSiteMedia.js";
-import homeMedia from "../generated/farmHomeMedia.json";
+import { SubscribeFooter } from "./SubscribeFooter.jsx";
+import { farmHomePhotoUrl } from "./farmSiteMedia.js";
 import { farmStaging } from "../farmStagingMode.js";
 import { DELIVERY_PATH, homePage } from "../farmBuying.js";
 import { isPublicFarmAnalyticsHost, trackFarmJourneyClick, trackGoogleAnalyticsPageView } from "../analytics.js";
 import {
   getFarmPageUrl,
-  getNewsletterMenuUrl,
   getSubscribeHostUrl,
   guestShopUrl
 } from "./subscribeNavigation.js";
@@ -50,10 +47,6 @@ const markets = [
   }
 ];
 
-function homePhoto(name) {
-  return import.meta.env.DEV ? "/images/farm-home/" + name + ".webp" : farmSiteMediaUrl(homeMedia[name]);
-}
-
 const heroPhotos = [
   { name: "hero-eggs-tomatoes", label: "Eggs and tomatoes" },
   { name: "hero-farm-tour", label: "Farm tour" },
@@ -85,7 +78,7 @@ function FarmHero() {
         <img
           key={name}
           className={index === current ? "farm-hero-photo active" : "farm-hero-photo"}
-          src={homePhoto(name)}
+          src={farmHomePhotoUrl(name)}
           alt=""
           decoding="async"
           fetchPriority={index === 0 ? "high" : "low"}
@@ -141,7 +134,6 @@ export default function FarmHomepage() {
   const subscribe = getSubscribeHostUrl();
   const shop = guestShopUrl();
   const delivery = getFarmPageUrl(DELIVERY_PATH);
-  const liabilityBase = isLocalStorefrontHost(window.location.hostname) ? "" : "https://store.deckfamilyfarm.com";
 
   return (
     <div className="subscribe-page farm-home">
@@ -169,7 +161,7 @@ export default function FarmHomepage() {
 
         <section className="farm-csa farm-section" aria-labelledby="farm-csa-title">
           <div className="container farm-csa-grid">
-            <img className="farm-csa-photo" src={homePhoto("csa-produce")} alt="Fresh parsley, peppers, and squash from the farm"
+            <img className="farm-csa-photo" src={farmHomePhotoUrl("csa-produce")} alt="Fresh parsley, peppers, and squash from the farm"
               width="1076" height="1100" loading="lazy" />
             <div className="farm-csa-copy">
               <img className="farm-seal" src="/images/subscribe-footer-logo.avif" alt="" width="88" height="88" loading="lazy" />
@@ -186,15 +178,15 @@ export default function FarmHomepage() {
           <h2 id="farm-eat-title">Eat fresh and local every day!</h2>
           <div className="farm-photo-links">
             <a href={subscribe} onClick={() => trackFarmJourneyClick("join_full_farm_click")}>
-              <img src={homePhoto("market-garden")} alt="" width="759" height="850" loading="lazy" />
+              <img src={farmHomePhotoUrl("market-garden")} alt="" width="759" height="850" loading="lazy" />
               <span>Join</span>
             </a>
             <a href={shop} onClick={() => trackFarmJourneyClick("shop_click")}>
-              <img src={homePhoto("market-stand")} alt="" width="920" height="1050" loading="lazy" />
+              <img src={farmHomePhotoUrl("market-stand")} alt="" width="920" height="1050" loading="lazy" />
               <span>Shop</span>
             </a>
             <a href="#markets">
-              <img src={homePhoto("farm-table")} alt="" width="1050" height="700" loading="lazy" />
+              <img src={farmHomePhotoUrl("farm-table")} alt="" width="1050" height="700" loading="lazy" />
               <span>Eat</span>
             </a>
           </div>
@@ -232,28 +224,7 @@ export default function FarmHomepage() {
         </section>
       </main>
 
-      <footer className="farm-footer" id="contact">
-        <div className="container farm-footer-grid">
-          <div>
-            <h2 id="farm-contact-title">Contact the farm</h2>
-            <address>
-              25362 High Pass Road<br />
-              Junction City, OR 97448
-            </address>
-            {!farmStaging && <>
-              <p>General, Education and Farm Dogs<br /><a href="mailto:info@deckfamilyfarm.com">info@deckfamilyfarm.com</a></p>
-              <p>Full Farm<br /><a href="mailto:fullfarmcsa@deckfamilyfarm.com">fullfarmcsa@deckfamilyfarm.com</a></p>
-            </>}
-          </div>
-          <FarmContactForm />
-          {!farmStaging && <nav aria-label="Farm footer">
-            <a href={getNewsletterMenuUrl()}>Newsletter</a>
-            <a href={liabilityBase + "/liability/visitor"}>Visitor liability release</a>
-            <a href={liabilityBase + "/liability/horse"}>Horse liability release</a>
-            <a href={liabilityBase + "/liability/firearm"}>Firearms liability release</a>
-          </nav>}
-        </div>
-      </footer>
+      <SubscribeFooter />
     </div>
   );
 }

@@ -9,6 +9,3 @@
 .farm-copy-story { max-width: 75ch; overflow-wrap: anywhere; }
 .farm-copy-story :is(img, figure) { max-width: 100%; margin: 1.25rem 0; }
 .farm-copy-story img { width: auto; max-height: 38rem; object-fit: contain; }
-.farm-copy-footer { background: var(--navy); color: white; padding: 1.6rem 0; }
-.farm-copy-footer .container { display: flex; justify-content: space-between; gap: 1rem; }
-.farm-copy-footer a { text-decoration: underline; text-underline-offset: 0.2em; }

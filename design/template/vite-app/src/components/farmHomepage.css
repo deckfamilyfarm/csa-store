@@ -214,50 +214,66 @@
 .farm-market-list a { text-decoration: underline; text-underline-offset: 0.15em; }
 .farm-market-list a:hover { color: var(--barn); }
 
-.farm-footer { padding: 3rem 0; background: var(--navy); color: #fff; scroll-margin-top: 8rem; }
-.farm-footer h2 { font-size: clamp(2rem, 4vw, 3rem); }
-.farm-footer a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
-.farm-footer address { font-style: normal; line-height: 1.65; margin-top: 0.8rem; overflow-wrap: anywhere; }
-.farm-footer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
-.farm-footer nav { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.8rem 1.5rem; }
-.farm-contact-form { display: grid; gap: 0.85rem; }
-.farm-contact-form label { display: grid; gap: 0.3rem; }
-.farm-contact-form :is(input, select, textarea) { width: 100%; padding: 0.65rem; border: 1px solid #d7dedb; border-radius: 0.35rem; background: #fff; color: var(--navy); font: inherit; }
-.farm-contact-form button { justify-self: start; }
 
 .farm-delivery main { max-width: 68rem; }
 .farm-delivery-back { display: inline-block; margin-bottom: 1.1rem; text-decoration: underline; }
+.farm-delivery-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: clamp(1.4rem, 4vw, 3rem);
+}
 .farm-delivery-intro { max-width: 48rem; }
 .farm-delivery-intro h1 { font-size: clamp(2.65rem, 6vw, 5rem); line-height: 1.05; }
 .farm-delivery-intro p { font-size: 1.2rem; line-height: 1.55; margin: 0.8rem 0 0; }
 .farm-delivery .farm-actions { justify-content: flex-start; }
+.farm-delivery-feature { margin: 0; }
+.farm-delivery-feature figcaption { margin-top: 0.5rem; font-size: 0.875rem; }
+.farm-delivery-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--subscribe-background);
+}
+.farm-delivery-feature .farm-delivery-photo { aspect-ratio: 4 / 3; border-radius: 1rem; }
 .farm-delivery-details { margin-top: 2.25rem; }
 .farm-delivery-details > section { max-width: 46rem; margin-top: 1.75rem; }
 .farm-delivery-details h2 { font-size: clamp(1.6rem, 3vw, 2.25rem); }
 .farm-delivery-details p { margin: 0.55rem 0; line-height: 1.55; }
-.farm-delivery-details li + li { margin-top: 0.45rem; }
+.farm-delivery-details > section li + li { margin-top: 0.45rem; }
 .farm-delivery-cities {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 1rem;
   list-style: none;
   padding: 0;
 }
-.farm-delivery-cities li { margin-top: 0; padding: 1rem 1.15rem; background: #fff; border: 1px solid #e0ded3; border-radius: 0.75rem; }
-.farm-delivery-cities a { text-decoration: underline; text-underline-offset: 0.15em; }
+.farm-delivery-card {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid #e0ded3;
+  border-radius: 0.85rem;
+  color: inherit;
+  background: #fff;
+}
+.farm-delivery-card-copy { padding: 1rem 1.15rem; }
+.farm-delivery-card h3 { text-decoration: underline; text-underline-offset: 0.15em; }
+.farm-delivery-card:hover h3 { color: var(--barn); }
 
 @media (max-width: 900px) {
   .farm-market-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 700px) {
+  .farm-delivery-lead { grid-template-columns: 1fr; }
   .farm-hero { align-items: end; }
   .farm-hero::before { background: linear-gradient(0deg, rgb(24 34 20 / 91%), rgb(24 34 20 / 70%) 35%, transparent 80%); }
   .farm-hero-content { justify-content: flex-start; padding-bottom: 4rem; }
-  .farm-csa-grid, .farm-footer-grid { grid-template-columns: 1fr; }
+  .farm-csa-grid { grid-template-columns: 1fr; }
   .farm-csa-photo { border-radius: 20px 20px 0 0; aspect-ratio: 16 / 9; }
   .farm-csa-copy { border-radius: 0 0 20px 20px; }
-  .farm-footer nav { justify-content: start; }
 }
 
 @media (max-width: 450px) {

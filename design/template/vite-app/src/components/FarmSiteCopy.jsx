@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { DeckPageHeader } from "./DeckPageHeader.jsx";
+import { SubscribeFooter } from "./SubscribeFooter.jsx";
 import FarmEditorialPage from "./FarmEditorialPage.jsx";
 import { FarmEventDetails, FarmEvents } from "./FarmEvents.jsx";
 import { getFarmHomeUrl } from "./subscribeNavigation.js";
@@ -115,8 +116,6 @@ export default function FarmSiteCopy() {
   return <div className="subscribe-page farm-copy">
     <DeckPageHeader />
     <main><FarmCopyContent view={view} path={path} /></main>
-    <footer className="farm-copy-footer">
-      <div className="container"><a href={getFarmHomeUrl()}>Deck Family Farm</a><a href={getFarmHomeUrl() + "#contact"}>Contact</a></div>
-    </footer>
+    <SubscribeFooter />
   </div>;
 }

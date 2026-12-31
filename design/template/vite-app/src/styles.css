@@ -1328,8 +1328,9 @@ img {
   color: #ffffff;
 }
 
-.subscribe-footer-contact a {
-  color: #ffffff;
+.subscribe-footer-contact .button {
+  justify-self: start;
+  margin-top: 4px;
 }
 
 .subscribe-footer-staff-login {
@@ -1343,16 +1344,67 @@ img {
   justify-items: end;
 }
 
-.subscribe-footer-links .button {
+.subscribe-footer :is(.subscribe-footer-contact, .subscribe-footer-links) .button {
   background: #ffffff;
   color: rgba(91, 42, 57, 1);
   border-color: #ffffff;
 }
 
-.subscribe-footer-links .button:hover {
+.subscribe-footer :is(.subscribe-footer-contact, .subscribe-footer-links) .button:hover {
   background: rgba(255, 255, 255, 0.92);
   color: rgba(91, 42, 57, 1);
 }
+
+.farm-contact-dialog {
+  box-sizing: border-box;
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1.25rem, 5vw, 2rem);
+  border: 1px solid #e0ded3;
+  border-radius: 1rem;
+  background: #fff;
+  color: var(--navy);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.farm-contact-dialog::backdrop { background: rgb(22 18 15 / 65%); }
+html:has(.farm-contact-dialog[open]) { overflow: hidden; }
+
+.farm-contact-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.farm-contact-dialog .farm-contact-dialog-header h2 {
+  margin: 0;
+  font-family: var(--subscribe-serif);
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1;
+}
+
+.farm-contact-close {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid #e0ded3;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--navy);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.farm-contact-options { display: grid; gap: 0.9rem; margin: 1.2rem 0; }
+.farm-contact-options dt { font-weight: 700; }
+.farm-contact-options dd { margin: 0.15rem 0 0; overflow-wrap: anywhere; }
+.farm-contact-options a { text-decoration: underline; text-underline-offset: 0.16em; }
+.farm-contact-form { display: grid; gap: 0.85rem; }
+.farm-contact-form label { display: grid; gap: 0.3rem; }
+.farm-contact-form :is(input, select, textarea) { width: 100%; padding: 0.65rem; border: 1px solid #d7dedb; border-radius: 0.35rem; background: #fff; color: var(--navy); font: inherit; }
+.farm-contact-form button { justify-self: start; }
 
 .home-landing-page {
   background: #fffaf1;

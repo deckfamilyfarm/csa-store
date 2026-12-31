@@ -865,7 +865,6 @@ export function Storefront() {
             ) : experienceMode === "subscribe" ? (
               <SubscribePage
                 dropSites={subscribeDropSites}
-                portalBaseUrl={subscribeAppUrl}
                 isLoggedIn={isMember}
                 onAuthAction={() => (isMember ? handleLogout() : setLoginOpen(true))}
                 siteContent={siteContent}
@@ -888,7 +887,6 @@ export function Storefront() {
           ) : experienceMode === "subscribe" || view === "subscribe" ? (
             <SubscribePage
               dropSites={subscribeDropSites}
-              portalBaseUrl={subscribeAppUrl}
               isLoggedIn={isMember}
               onAuthAction={() => (isMember ? handleLogout() : setLoginOpen(true))}
               siteContent={siteContent}
