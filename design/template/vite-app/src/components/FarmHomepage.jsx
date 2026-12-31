@@ -153,7 +153,10 @@ export default function FarmHomepage() {
 
         <section className="farm-intro farm-section" aria-labelledby="farm-intro-title">
           <div className="container">
-            <h2 id="farm-intro-title">{homePage.shoppingHeading}</h2>
+            <div className="farm-intro-heading">
+              <img src="/images/full-farm-csa-logo.png" alt="" width="80" height="80" />
+              <h2 id="farm-intro-title">{homePage.shoppingHeading}</h2>
+            </div>
             <p>{homePage.intro}</p>
             <p>{homePage.membership}</p>
             <div className="farm-actions">

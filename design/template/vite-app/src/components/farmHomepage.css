@@ -120,6 +120,15 @@
 .farm-section { padding: clamp(2.75rem, 6vw, 5rem) 0; }
 .farm-intro, .farm-eat, .farm-social, .farm-markets > .container > h2 { text-align: center; }
 
+.farm-intro-heading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(0.65rem, 1.8vw, 1.25rem);
+}
+.farm-intro-heading img { flex: none; width: clamp(3rem, 6vw, 5rem); height: auto; }
+.farm-intro-heading h2 { font-size: clamp(1.875rem, 5.5vw, 4.75rem); }
+
 .farm-seal {
   width: 88px;
   height: 88px;
