@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { request } from 'node:http';
 import test from 'node:test';
@@ -69,4 +70,42 @@ test('staff preview guards live routes and preserves their existing handlers', a
 test('staff preview refuses missing transport security and reused signing keys', () => {
   assert.throws(() => createStaffPreview({ ...env, STORE_DB_TLS_CA: '' }), /verified store database/);
   assert.throws(() => createStaffPreview({ ...env, FARM_STAFF_PREVIEW_SECRET: env.JWT_SECRET }), /distinct signing keys/);
+});
+
+test('a share link grants only read-only preview access and opens the homepage', async t => {
+  const key = randomBytes(32).toString('base64url');
+  const shareEnv = { ...env, FARM_STAFF_PREVIEW_SHARE_SHA256: createHash('sha256').update(key).digest('hex') };
+  assert.throws(() => createStaffPreview(shareEnv), /read-only preview/);
+  const app = express();
+  app.use(createStaffPreview(shareEnv, { readOnly: true, authorize: async () => false }).router);
+  app.get('/', (_req, res) => res.send('Deck Family Farm homepage'));
+  app.post('/api/subscribe', (_req, res) => res.sendStatus(201));
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+
+  async function call(path, headers = {}, body) {
+    return new Promise((resolve, reject) => {
+      const outgoing = request({ host: '127.0.0.1', port: server.address().port, path,
+        method: body === undefined ? 'GET' : 'POST', headers: { Host: new URL(origin).host,
+          ...(body !== undefined && { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }),
+          ...headers } }, response => {
+        response.resume();
+        resolve(response);
+      });
+      outgoing.on('error', reject);
+      outgoing.end(body);
+    });
+  }
+
+  assert.equal((await call('/')).statusCode, 303);
+  const share = '/_staff-preview/share';
+  assert.equal((await call(share)).statusCode, 200);
+  assert.equal((await call(share, {}, JSON.stringify({ key }))).statusCode, 403);
+  assert.equal((await call(share, { Origin: origin }, JSON.stringify({ key: 'wrong' }))).statusCode, 403);
+  const exchange = await call(share, { Origin: origin }, JSON.stringify({ key }));
+  assert.equal(exchange.statusCode, 204);
+  const Cookie = exchange.headers['set-cookie'][0].split(';')[0];
+  assert.equal((await call('/', { Cookie })).statusCode, 200);
+  assert.equal((await call('/api/subscribe', { Cookie, Origin: origin }, '{}')).statusCode, 405);
 });

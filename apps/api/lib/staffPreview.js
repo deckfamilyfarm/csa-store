@@ -1,8 +1,10 @@
-import { Router } from 'express';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { Router, json } from 'express';
 import jwt from 'jsonwebtoken';
 import { getPool } from '../db.js';
 
 const loginPath = '/_staff-preview';
+const sharePath = `${loginPath}/share`;
 const cookieName = '__Host-dff-staff-preview';
 const loginApi = '/api/admin/login';
 const sessionSeconds = 4 * 60 * 60;
@@ -47,6 +49,21 @@ form.addEventListener('submit', async event => {
   }
 });`;
 
+const sharePage = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Deck Family Farm preview</title>
+<script defer src="/_staff-preview/share.js"></script></head><body><main>
+<h1>Deck Family Farm preview</h1><p id="status" role="status">Opening the farm website…</p>
+<noscript>Enable JavaScript to open this preview link.</noscript></main></body></html>`;
+
+const shareScript = `const key = location.hash.slice(1);
+history.replaceState(null, '', location.pathname);
+const status = document.getElementById('status');
+fetch('/_staff-preview/share', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ key }) }).then(response => {
+  if (response.ok) location.replace('/');
+  else status.textContent = 'This preview link is invalid or has expired.';
+}).catch(() => { status.textContent = 'The preview is temporarily unavailable.'; });`;
+
 async function isActiveStaff(userId) {
   const [[row]] = await getPool().query(`
     SELECT 1 AS allowed FROM users u WHERE u.id = ? AND COALESCE(u.active, 1) = 1
@@ -66,6 +83,12 @@ export function createStaffPreview(env, { authorize = isActiveStaff, readOnly = 
   }));
   const expiresAt = Date.parse(env.FARM_STAFF_PREVIEW_UNTIL || '');
   const secret = env.FARM_STAFF_PREVIEW_SECRET;
+  const shareHash = env.FARM_STAFF_PREVIEW_SHARE_SHA256;
+  if (shareHash && (!readOnly || !/^[a-f0-9]{64}$/.test(shareHash))) {
+    throw new Error('Share links require a read-only preview and a valid SHA-256 digest.');
+  }
+  const shareUser = shareHash ? `share:${shareHash}` : null;
+  const shareDigest = shareHash ? Buffer.from(shareHash, 'hex') : null;
   const storeConfigured = Boolean(
     env.JWT_SECRET && env.JWT_SECRET !== 'dev-secret' && env.STORE_DB_DATABASE === 'store' && env.STORE_DB_TLS_CA &&
     env.STORE_DB_HOST && env.STORE_DB_USER && env.STORE_DB_PASSWORD
@@ -79,6 +102,13 @@ export function createStaffPreview(env, { authorize = isActiveStaff, readOnly = 
   let rateWindow = 0;
   let attempts = 0;
 
+  function issueCookie(userId, response) {
+    const limit = Math.min(sessionSeconds, Math.floor((expiresAt - Date.now()) / 1000));
+    if (limit <= 0) return;
+    const token = jwt.sign({}, secret, { ...tokenOptions, subject: String(userId), expiresIn: limit });
+    response.cookie(cookieName, token, { ...cookieOptions, maxAge: limit * 1000 });
+  }
+
   router.use(async (req, res, next) => {
     if (req.path === '/api/health' && ['GET', 'HEAD'].includes(req.method)) return next();
     res.set({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow',
@@ -90,6 +120,15 @@ export function createStaffPreview(env, { authorize = isActiveStaff, readOnly = 
 
     const read = req.method === 'GET' || req.method === 'HEAD';
     if (!read && req.get('Origin') !== origin) return res.sendStatus(403);
+    if (shareDigest && req.path === sharePath) {
+      if (read) {
+        res.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'");
+        res.set('Referrer-Policy', 'no-referrer');
+        return res.type('html').send(sharePage);
+      }
+      if (req.method === 'POST') return next();
+    }
+    if (shareDigest && read && req.path === `${sharePath}.js`) return res.type('js').send(shareScript);
     if (read && req.path === loginPath) {
       res.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'");
       return res.type('html').send(readOnly ? page.replace('Changes can affect the live store.', 'Review the site with live published content.') : page);
@@ -106,12 +145,7 @@ export function createStaffPreview(env, { authorize = isActiveStaff, readOnly = 
         rateWindow = now;
       }
       if (++attempts > 40) return res.status(429).json({ error: 'Try again shortly.' });
-      req.staffPreviewSignIn = (userId, response) => {
-        const limit = Math.min(sessionSeconds, Math.floor((expiresAt - Date.now()) / 1000));
-        if (limit <= 0) return;
-        const token = jwt.sign({}, secret, { ...tokenOptions, subject: String(userId), expiresIn: limit });
-        response.cookie(cookieName, token, { ...cookieOptions, maxAge: limit * 1000 });
-      };
+      req.staffPreviewSignIn = issueCookie;
       return next();
     }
 
@@ -123,6 +157,10 @@ export function createStaffPreview(env, { authorize = isActiveStaff, readOnly = 
     } catch {
       userId = undefined;
     }
+    if (shareUser && userId === shareUser) {
+      if (read) return next();
+      return res.status(405).json({ error: 'The shared preview is read-only.' });
+    }
     if (userId) {
       try {
         if (await authorize(userId)) return next();
@@ -133,5 +171,14 @@ export function createStaffPreview(env, { authorize = isActiveStaff, readOnly = 
     if (!read || req.path.startsWith('/api/')) return res.status(401).json({ error: 'Staff sign-in required.' });
     return res.redirect(303, `${loginPath}?next=${encodeURIComponent(req.originalUrl)}`);
   });
+  if (shareDigest) {
+    router.post(sharePath, json({ limit: '1kb' }), (req, res) => {
+      const key = req.body?.key;
+      if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(key) ||
+          !timingSafeEqual(createHash('sha256').update(key).digest(), shareDigest)) return res.sendStatus(403);
+      issueCookie(shareUser, res);
+      return res.sendStatus(204);
+    });
+  }
   return { router };
 }
