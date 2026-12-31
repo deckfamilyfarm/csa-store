@@ -61,13 +61,17 @@ function pageBody(page, { homeHref, joinHref, farmPageHref, guestHref, addressHr
   const deliveryHref = farmPageHref(DELIVERY_PATH);
   const nav = `<nav aria-label="Farm website">${list([
     link(homeHref, 'Deck Family Farm'), link(deliveryHref, 'Delivery & Pickup'),
-    link(farmPageHref('/events'), 'Farm events')
+    link(farmPageHref('/events'), 'Farm events'),
+    link('https://fullfarmcsa.deckfamilyfarm.com/', 'Full Farm Shopping'),
+    link(farmPageHref('/merchandise'), 'Merchandise')
   ])}</nav>`;
   const actions = list([
     link(joinHref, 'Join Full Farm'), link(guestHref, 'Shop as a Guest'),
     link(page.kind === 'home' ? deliveryHref : addressHref, page.kind === 'home' ? 'See delivery and pickup in your city' : 'Check your address')
   ]);
-  let body = paragraph(page.intro || homePage.intro);
+  let body = page.kind === 'home'
+    ? paragraph(homePage.mission) + '<h2>Shop Full Farm CSA</h2>' + paragraph(homePage.intro)
+    : paragraph(page.intro || homePage.intro);
   if (page.kind === 'home' || page.kind === 'membership') {
     body += paragraph(homePage.membership);
     body += actions;

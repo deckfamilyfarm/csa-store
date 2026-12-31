@@ -97,7 +97,12 @@ export function buildSubscribeNavLinks({ newsletterCurrent = false } = {}) {
     },
     { label: "Newsletter", href: getNewsletterMenuUrl(), current: newsletterCurrent },
     { label: "Events", href: getFarmPageUrl("/events") },
-    { label: "Shop", href: subscriptionStoreUrl() },
-    { label: "Merchandise", href: getMerchandiseHostUrl() }
+    {
+      label: "Shop",
+      children: [
+        { label: "Full Farm Shopping", href: subscriptionStoreUrl(), analyticsEvent: "shop_click" },
+        { label: "Merchandise", href: getMerchandiseHostUrl() }
+      ]
+    }
   ];
 }

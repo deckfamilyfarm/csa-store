@@ -37,12 +37,12 @@
   isolation: isolate;
   display: grid;
   align-items: center;
-  min-height: clamp(26rem, 49vw, 43rem);
+  min-height: clamp(24rem, 43vw, 39rem);
   background: var(--field);
   color: white;
 }
 
-.farm-hero > img,
+.farm-hero-photo,
 .farm-hero::before {
   position: absolute;
   inset: 0;
@@ -50,22 +50,26 @@
   height: 100%;
 }
 
-.farm-hero > img {
+.farm-hero-photo {
   z-index: -2;
   object-fit: cover;
-  object-position: 47% 55%;
+  object-position: center;
+  opacity: 0;
+  transition: opacity 600ms cubic-bezier(0.37, 0, 0.63, 1);
 }
+
+.farm-hero-photo.active { opacity: 1; }
 
 .farm-hero::before {
   content: "";
   z-index: -1;
-  background: linear-gradient(270deg, rgb(24 34 20 / 92%), rgb(24 34 20 / 79%) 45%, rgb(24 34 20 / 12%));
+  background: linear-gradient(270deg, rgb(24 34 20 / 80%), rgb(24 34 20 / 57%) 44%, rgb(24 34 20 / 8%));
 }
 
 .farm-hero-content {
   display: flex;
   justify-content: flex-end;
-  padding: 3rem 0;
+  padding: 3rem 0 4.5rem;
 }
 
 .farm-hero-copy { max-width: 38rem; }
@@ -77,11 +81,41 @@
 }
 
 .farm-hero-copy p { font-size: clamp(1.05rem, 1.55vw, 1.25rem); line-height: 1.5; margin: 0.7rem 0 0; }
-.farm-hero-copy .farm-actions { justify-content: flex-start; }
-.farm-hero-copy .button.alt { background: white; }
-.farm-hero-copy .button.alt:hover { background: #f3f1eb; }
-.farm-hero-delivery { display: inline-block; margin-top: 1rem; color: white; text-decoration: underline; text-underline-offset: 0.22em; }
-.farm-hero-delivery:hover { color: white; }
+.farm-hero-controls {
+  position: absolute;
+  inset: auto 0 0.75rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.2rem;
+}
+.farm-hero-controls button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+}
+.farm-hero-dot::before {
+  content: "";
+  width: 0.65rem;
+  height: 0.65rem;
+  background: rgb(25 32 21 / 45%);
+  border: 1.5px solid white;
+  border-radius: 50%;
+}
+.farm-hero-dot[aria-current="true"]::before { background: white; }
+.farm-hero-controls .farm-hero-play { background: rgb(25 32 21 / 68%); font-size: 0.875rem; }
+.farm-intro-delivery { display: inline-block; margin-top: 1rem; text-decoration: underline; text-underline-offset: 0.22em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .farm-hero-photo { transition: none; }
+}
 
 .farm-section { padding: clamp(2.75rem, 6vw, 5rem) 0; }
 .farm-intro, .farm-eat, .farm-social, .farm-markets > .container > h2 { text-align: center; }
@@ -209,8 +243,8 @@
 
 @media (max-width: 700px) {
   .farm-hero { align-items: end; }
-  .farm-hero::before { background: linear-gradient(0deg, rgb(24 34 20 / 95%), rgb(24 34 20 / 82%) 72%, rgb(24 34 20 / 34%)); }
-  .farm-hero-content { justify-content: flex-start; padding-bottom: 2rem; }
+  .farm-hero::before { background: linear-gradient(0deg, rgb(24 34 20 / 91%), rgb(24 34 20 / 70%) 35%, transparent 80%); }
+  .farm-hero-content { justify-content: flex-start; padding-bottom: 4rem; }
   .farm-csa-grid, .farm-footer-grid { grid-template-columns: 1fr; }
   .farm-csa-photo { border-radius: 20px 20px 0 0; aspect-ratio: 16 / 9; }
   .farm-csa-copy { border-radius: 0 0 20px 20px; }

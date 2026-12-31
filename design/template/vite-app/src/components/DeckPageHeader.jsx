@@ -90,7 +90,10 @@ export function DeckPageHeader({
                     <a
                       key={`${link.label}-${child.label}-${child.href}`}
                       href={child.href}
-                      onClick={closeMenu}
+                      onClick={() => {
+                        if (child.analyticsEvent) trackFarmJourneyClick(child.analyticsEvent);
+                        closeMenu();
+                      }}
                     >
                       {child.label}
                     </a>
@@ -103,10 +106,7 @@ export function DeckPageHeader({
                 className="subscribe-nav-single"
                 href={link.href}
                 aria-current={link.current ? "page" : undefined}
-                onClick={() => {
-                  if (link.label === "Shop") trackFarmJourneyClick("shop_click");
-                  closeMenu();
-                }}
+                onClick={closeMenu}
               >
                 {link.label}
               </a>

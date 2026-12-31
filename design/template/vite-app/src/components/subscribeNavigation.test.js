@@ -12,9 +12,12 @@ test('all shared menus link directly to the live CSA shop, merchandise, subscrib
         assert.equal(links.find(link => link.label === label).href,
           `${origin.startsWith('http:') ? origin : 'https://www.deckfamilyfarm.com'}/${path}`);
       }
-      assert.deepEqual(buildSubscribeNavLinks().find(link => link.label === 'Shop'), {
-        label: 'Shop', href: 'https://fullfarmcsa.deckfamilyfarm.com/'
-      });
+      const menu = buildSubscribeNavLinks();
+      const shop = menu.find(link => link.label === 'Shop');
+      assert.deepEqual(shop.children.map(({ label }) => label), ['Full Farm Shopping', 'Merchandise']);
+      assert.equal(shop.children[0].href, 'https://fullfarmcsa.deckfamilyfarm.com/');
+      assert.equal(shop.children[0].analyticsEvent, 'shop_click');
+      assert.equal(menu.some(link => link.label === 'Merchandise'), false);
       assert.equal(guestShopUrl(), 'https://fullfarmcsa.deckfamilyfarm.com/guest');
       assert.ok(links.every(link => !/turkey/i.test(link.label) && !/\/turkeys(?:\/|$)|\/\/turkeys\./.test(link.href)));
       assert.equal(links.find(link => link.label === 'Newsletter').href,
@@ -34,8 +37,9 @@ test('the connected preview sends Shop to the live CSA store and keeps merchandi
   try {
     const links = buildSubscribeNavLinks();
     assert.equal(subscriptionStoreUrl(), 'https://fullfarmcsa.deckfamilyfarm.com/');
-    assert.equal(links.find(link => link.label === 'Shop').href, subscriptionStoreUrl());
-    assert.equal(links.find(link => link.label === 'Merchandise').href, 'https://test.deckfamilyfarm.com/merchandise');
+    const { children } = links.find(link => link.label === 'Shop');
+    assert.equal(children.find(link => link.label === 'Full Farm Shopping').href, subscriptionStoreUrl());
+    assert.equal(children.find(link => link.label === 'Merchandise').href, 'https://test.deckfamilyfarm.com/merchandise');
   } finally {
     delete globalThis.window;
   }

@@ -6,7 +6,8 @@ export const DELIVERY_PATH = "/delivery";
 export const homePage = {
   title: "Deck Family Farm | Farm Food & Full Farm CSA in Oregon",
   description: "Shop farm-raised meats, eggs and local groceries through Full Farm CSA. Join or shop as a guest for Oregon home delivery and pickup.",
-  heading: "Farm-raised food from Deck Family Farm",
+  heading: "Feeding our community since 2004",
+  mission: "We farm sustainably and responsibly, with respect for the people, animals and land that support our community.",
   intro: "Shop farm-raised meats, eggs and local groceries from Deck Family Farm and our local farm partners.",
   membership: "Full Farm CSA is our year-round, direct-purchase membership. Get grocery credit each month, choose what goes in each order and carry unused credit forward. You can also shop as a guest."
 };

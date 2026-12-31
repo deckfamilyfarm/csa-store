@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { isLocalStorefrontHost } from "../storefrontRouting.js";
 import { DeckPageHeader } from "./DeckPageHeader.jsx";
 import { FarmContactForm } from "./FarmContactForm.jsx";
@@ -54,6 +54,76 @@ function homePhoto(name) {
   return import.meta.env.DEV ? "/images/farm-home/" + name + ".webp" : farmSiteMediaUrl(homeMedia[name]);
 }
 
+const heroPhotos = [
+  { name: "hero-eggs-tomatoes", label: "Eggs and tomatoes" },
+  { name: "hero-farm-tour", label: "Farm tour" },
+  { name: "cattle-on-pasture", label: "Beef cattle on pasture" }
+];
+const rotationDelayMs = 4200;
+const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+
+function FarmHero() {
+  const [current, setCurrent] = useState(0);
+  const [playing, setPlaying] = useState(() => !window.matchMedia(reducedMotionQuery).matches);
+
+  useEffect(() => {
+    const preference = window.matchMedia(reducedMotionQuery);
+    const onChange = event => { if (event.matches) setPlaying(false); };
+    preference.addEventListener("change", onChange);
+    return () => preference.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setInterval(() => setCurrent(index => (index + 1) % heroPhotos.length), rotationDelayMs);
+    return () => window.clearInterval(timer);
+  }, [playing]);
+
+  return (
+    <section className="farm-hero" aria-labelledby="farm-hero-title">
+      {heroPhotos.map(({ name }, index) => (
+        <img
+          key={name}
+          className={index === current ? "farm-hero-photo active" : "farm-hero-photo"}
+          src={homePhoto(name)}
+          alt=""
+          decoding="async"
+          fetchPriority={index === 0 ? "high" : "low"}
+        />
+      ))}
+      <div className="container farm-hero-content">
+        <div className="farm-hero-copy">
+          <h1 id="farm-hero-title">{homePage.heading}</h1>
+          <p>{homePage.mission}</p>
+        </div>
+      </div>
+      <div className="farm-hero-controls" role="group" aria-label="Banner photos">
+        {heroPhotos.map(({ name, label }, index) => (
+          <button
+            key={name}
+            type="button"
+            className="farm-hero-dot"
+            aria-label={label}
+            aria-current={index === current ? "true" : undefined}
+            onClick={() => {
+              setPlaying(false);
+              setCurrent(index);
+            }}
+          />
+        ))}
+        <button
+          type="button"
+          className="farm-hero-play"
+          aria-label={playing ? "Pause slideshow" : "Play slideshow"}
+          onClick={() => setPlaying(value => !value)}
+        >
+          <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export default function FarmHomepage() {
   useEffect(() => {
     const originalTitle = document.title;
@@ -79,28 +149,18 @@ export default function FarmHomepage() {
       <DeckPageHeader />
 
       <main id="farm-content" tabIndex={-1}>
-        <section className="farm-hero" aria-labelledby="farm-hero-title">
-          <img src={homePhoto("cattle-on-pasture")} alt="Cattle grazing on green pasture at Deck Family Farm"
-            width="1920" height="949" fetchPriority="high" />
-          <div className="container farm-hero-content">
-            <div className="farm-hero-copy">
-              <h1 id="farm-hero-title">{homePage.heading}</h1>
-              <p>{homePage.intro}</p>
-              <p>{homePage.membership}</p>
-              <div className="farm-actions">
-                <a className="button" href={subscribe} onClick={() => trackFarmJourneyClick("join_full_farm_click")}>{farmStaging ? "Explore the sample catalog" : "Join Full Farm"}</a>
-                {!farmStaging && <a className="button alt" href={shop} onClick={() => trackFarmJourneyClick("shop_click")}>Shop as a Guest</a>}
-              </div>
-              <a className="farm-hero-delivery" href={delivery}>See delivery and pickup in your city</a>
-            </div>
-          </div>
-        </section>
+        <FarmHero />
 
         <section className="farm-intro farm-section" aria-labelledby="farm-intro-title">
           <div className="container">
-            <img className="farm-seal" src="/images/subscribe-footer-logo.avif" alt="" width="88" height="88" />
-            <h2 id="farm-intro-title">Feeding our community since 2004</h2>
-            <p>At Deck Family Farm we are committed to sustainability, accountability and respect for the people, animals and land that support our community.</p>
+            <h2 id="farm-intro-title">Shop Full Farm CSA</h2>
+            <p>{homePage.intro}</p>
+            <p>{homePage.membership}</p>
+            <div className="farm-actions">
+              <a className="button" href={subscribe} onClick={() => trackFarmJourneyClick("join_full_farm_click")}>{farmStaging ? "Explore the sample catalog" : "Join Full Farm"}</a>
+              {!farmStaging && <a className="button alt" href={shop} onClick={() => trackFarmJourneyClick("shop_click")}>Shop as a Guest</a>}
+            </div>
+            <a className="farm-intro-delivery" href={delivery}>See delivery and pickup in your city</a>
           </div>
         </section>
 
@@ -110,8 +170,7 @@ export default function FarmHomepage() {
               width="1076" height="1100" loading="lazy" />
             <div className="farm-csa-copy">
               <img className="farm-seal" src="/images/full-farm-csa-logo.png" alt="" width="88" height="88" loading="lazy" />
-              <p className="eyebrow">Home of</p>
-              <h2 id="farm-csa-title">Full Farm CSA</h2>
+              <h2 id="farm-csa-title">Delivery &amp; Pickup</h2>
               <p>Choose home delivery where available or a free pickup site. We serve Portland, Corvallis, Junction City, Salem and Eugene.</p>
               <div className="farm-actions">
                 <a className="button" href={delivery}>See Delivery &amp; Pickup</a>

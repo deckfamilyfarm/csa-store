@@ -14,7 +14,7 @@ const pages = {
   '/the-farm': 'about', '/the-farmily': 'farmily', '/intern-program': 'education',
   '/dogs': 'dogs', '/land-search': 'land-search'
 };
-const homeNames = ['cattle-on-pasture', 'csa-produce', 'farm-table', 'market-garden', 'market-stand'];
+const homeNames = ['cattle-on-pasture', 'hero-eggs-tomatoes', 'hero-farm-tour', 'csa-produce', 'farm-table', 'market-garden', 'market-stand'];
 const archivePhoto = /^\/__farm-copy\/images\/([a-f0-9]{24}\.webp)$/;
 const objects = new Map();
 const photoCache = new Map();

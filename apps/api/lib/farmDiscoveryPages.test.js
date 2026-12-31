@@ -38,7 +38,10 @@ test('homepage and signup send membership and guest shopping facts before JavaSc
   const fetchPage = await fixture(t);
   const home = await fetchPage('/?utm_source=test');
   assert.equal(home.status, 200);
-  assert.match(home.body, /<h1>Farm-raised food from Deck Family Farm<\/h1>/);
+  assert.match(home.body, /<h1>Feeding our community since 2004<\/h1>/);
+  assert.match(home.body, /support our community\.<\/p><h2>Shop Full Farm CSA<\/h2>/);
+  assert.match(home.body, />Full Farm Shopping<\/a>/);
+  assert.match(home.body, />Merchandise<\/a>/);
   assert.match(home.body, /year-round, direct-purchase membership/);
   assert.match(home.body, /grocery credit each month.*carry unused credit forward/);
   assert.match(home.body, /href="https:\/\/fullfarmcsa\.deckfamilyfarm\.com\/guest">Shop as a Guest/);
