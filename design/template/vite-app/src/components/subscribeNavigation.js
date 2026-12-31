@@ -7,7 +7,7 @@ export const PUBLIC_NEWSLETTER_URL = "https://newsletter.deckfamilyfarm.com/";
 
 export function subscriptionStoreUrl() {
   if (farmStaging) return "/staging/catalog";
-  return isConnectedPreview() ? connectedPreviewUrl("/?experience=store") : "https://fullfarmcsa.deckfamilyfarm.com/";
+  return "https://fullfarmcsa.deckfamilyfarm.com/";
 }
 
 function isConnectedPreview() {
@@ -36,10 +36,6 @@ export function getSubscribeHostUrl() {
 
 export function getDropsitesHostUrl() {
   return reviewableUrl("/dropsites", "https://dropsites.deckfamilyfarm.com/");
-}
-
-export function getTurkeyHostUrl() {
-  return reviewableUrl("/turkeys", "https://turkeys.deckfamilyfarm.com/");
 }
 
 export function getMerchandiseHostUrl() {
@@ -94,13 +90,7 @@ export function buildSubscribeNavLinks({ newsletterCurrent = false } = {}) {
     },
     { label: "Newsletter", href: getNewsletterMenuUrl(), current: newsletterCurrent },
     { label: "Events", href: getFarmPageUrl("/events") },
-    {
-      label: "Shop",
-      children: [
-        { label: "Turkeys", href: getTurkeyHostUrl() },
-        { label: "CSA Shopping", href: subscriptionStoreUrl() },
-        { label: "Merchandise", href: getMerchandiseHostUrl() }
-      ]
-    }
+    { label: "Shop", href: subscriptionStoreUrl() },
+    { label: "Merchandise", href: getMerchandiseHostUrl() }
   ];
 }

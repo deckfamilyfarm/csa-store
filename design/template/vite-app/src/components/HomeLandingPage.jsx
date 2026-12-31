@@ -3,7 +3,7 @@ import { getSiteContentValue } from "../siteContent.js";
 import { categoryLabel } from "../categoryLabel.js";
 import { DeckPageHeader } from "./DeckPageHeader.jsx";
 import { SubscribeFooter } from "./SubscribeFooter.jsx";
-import { getTurkeyHostUrl } from './subscribeNavigation.js';
+import { subscriptionStoreUrl } from './subscribeNavigation.js';
 
 const DEFAULT_PRODUCT_IMAGE = "/images/subscribe-products.jpg";
 
@@ -210,8 +210,8 @@ export function HomeLandingPage({
             ) : 'A new way to shop from Deck Family Farm and our community of local producers is on its way. In the meantime, explore Full Farm CSA or reserve your holiday turkey.'}
           </p>
           <div className="home-store-actions">
-            <a className="button" href={showProducts ? '#shop' : getTurkeyHostUrl()}>
-              {showProducts ? copy("hero", "primaryButton", "Shop the catalog") : 'Turkey preorders'}
+            <a className="button" href={showProducts ? '#shop' : subscriptionStoreUrl()}>
+              {showProducts ? copy("hero", "primaryButton", "Shop the catalog") : 'Shop Full Farm CSA'}
             </a>
             <a className="button home-store-hero-button-alt" href={showProducts ? '#boxes' : subscribeUrl}>
               {showProducts ? copy("hero", "secondaryButton", "Build a box") : 'Explore Full Farm CSA'}

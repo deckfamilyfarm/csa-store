@@ -7,6 +7,7 @@ import mysql from 'mysql2/promise';
 import { createStaffPreview } from './lib/staffPreview.js';
 import { listPublicFarmEvents } from './lib/farmEventStore.js';
 import { farmLegacyRoutes } from './lib/farmLegacyRoutes.js';
+import { imageIdPattern } from './lib/newsletterContent.js';
 
 const store = 'https://store.deckfamilyfarm.com';
 const newsletter = 'https://newsletter.deckfamilyfarm.com';
@@ -27,7 +28,8 @@ const db = mysql.createPool({ host: dbHost, port: Number(dbPort), user: dbUser, 
   ssl: { ca: dbCa, rejectUnauthorized: true, verifyIdentity: true }, connectionLimit: 3, connectTimeout: 8000 });
 const [grants] = await db.query('SHOW GRANTS FOR CURRENT_USER');
 const permissions = grants.map(row => Object.values(row)[0].replaceAll('"', '`'));
-if (permissions.length !== 2 || !permissions.some(line => /^GRANT USAGE ON \*\.\* TO /.test(line)) ||
+const hasEventCoverGrant = permissions.some(line => /^GRANT SELECT ON `store`\.`farm_published_event_images` TO /.test(line));
+if (permissions.length !== (hasEventCoverGrant ? 3 : 2) || !permissions.some(line => /^GRANT USAGE ON \*\.\* TO /.test(line)) ||
     !permissions.some(line => /^GRANT SELECT \(`published`, `slug`\) ON `store`\.`farm_events` TO /.test(line)) ||
     permissions.some(line => /WITH GRANT OPTION/i.test(line))) {
   throw new Error('Preview events require SELECT on the published event fields only.');
@@ -61,10 +63,38 @@ app.post('/api/admin/login', express.json({ limit: '4kb' }), async (req, res) =>
   }
 });
 
+function eventCoversUnavailable(error) {
+  return ['ER_TABLEACCESS_DENIED_ERROR', 'ER_NO_SUCH_TABLE'].includes(error.code);
+}
+
+async function canReadEventCovers() {
+  try {
+    await db.query('SELECT id FROM farm_published_event_images LIMIT 0');
+    return true;
+  } catch (error) {
+    if (eventCoversUnavailable(error)) return false;
+    throw error;
+  }
+}
+
+app.get('/api/events/images/:id', async (req, res) => {
+  if (!imageIdPattern.test(req.params.id)) return res.sendStatus(404);
+  try {
+    const [[image]] = await db.query('SELECT bytes FROM farm_published_event_images WHERE id = ?', [req.params.id]);
+    return image ? res.type('image/webp').send(image.bytes) : res.sendStatus(404);
+  } catch (error) {
+    return res.sendStatus(eventCoversUnavailable(error) ? 404 : 503);
+  }
+});
+
 app.get('/api/events/:slug?', async (req, res) => {
   try {
-    const events = await listPublicFarmEvents(db, req.params.slug);
-    const publicFields = ({ cover: _cover, ...event }) => event;
+    const [events, showCovers] = await Promise.all([listPublicFarmEvents(db, req.params.slug), canReadEventCovers()]);
+    const publicFields = event => {
+      if (showCovers) return event;
+      const { cover: _cover, ...fields } = event;
+      return fields;
+    };
     return res.json(req.params.slug ? { event: publicFields(events) } : { events: events.map(publicFields) });
   } catch (error) {
     return res.sendStatus(error.status === 404 ? 404 : 503);
