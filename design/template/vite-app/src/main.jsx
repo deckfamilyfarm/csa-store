@@ -6,8 +6,8 @@ import "./styles.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    {previewExperience(window.location.hostname) && <aside className="container">
-      <p>Staff preview. {import.meta.env.VITE_FARM_STAFF_VIEW_ONLY === 'true' ? 'Public site review.' : 'Changes affect the live store.'} <a href={connectedPreviewUrl("/admin")}>Open admin</a></p>
+    {import.meta.env.VITE_FARM_STAFF_VIEW_ONLY !== "true" && previewExperience(window.location.hostname) && <aside className="container">
+      <p>Staff preview. Changes affect the live store. <a href={connectedPreviewUrl("/admin")}>Open admin</a></p>
       <form method="post" action="/_staff-preview/logout"><button type="submit">Sign out of preview</button></form>
     </aside>}
     <StoreRouter />

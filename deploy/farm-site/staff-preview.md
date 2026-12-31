@@ -19,8 +19,8 @@ Add each selected hostname individually under **App Platform → Networking → 
 
 At the end of the review, restore the synthetic app spec and remove the connected runtime secrets. Remove the database login and test DNS records after confirming they are dedicated to this preview.
 
-## Read-only site review
+## Public read-only site review
 
-For a review without store writes, build with `VITE_FARM_STAFF_VIEW_ONLY=true` and run `node apps/api/farmReadOnlyPreview.js`. It uses the current CSA staff sign-in and reads published content from the existing site APIs. The event reader needs only `SELECT` on `slug` and `published` in `store.farm_events`, with verified TLS. To show covers, deploy the preview code first, then install `preview-event-covers.sql` with an authorized database account. The view exposes covers attached to published events, and unpublishing an event removes access to covers referenced only by that event. The next event request picks up the grant. The `/admin` link opens the live admin site with its own sign-in.
+For a review without store writes, build with `VITE_FARM_STAFF_VIEW_ONLY=true` and run `node apps/api/farmReadOnlyPreview.js`. Share the plain HTTPS preview URL. The site serves anonymous GET and HEAD requests on the HTTPS hostnames in `FARM_STAFF_PREVIEW_ORIGIN`. It requires no preview password, share key, signing secret or review deadline. Former login and share URLs redirect to the homepage. `noindex` and the preview robots policy apply throughout the site.
 
-For password-free review, generate a 32-byte random key encoded as base64url and set `FARM_STAFF_PREVIEW_SHARE_SHA256` to the hex SHA-256 digest of that encoded key. Give reviewers `https://<preview-host>/_staff-preview/share#<key>`. The key stays in the fragment until exchanged for a read-only browser session. Remove or change the digest to revoke the link and its sessions. The review deadline applies to the link and any session it opens.
+The app reads published content from a fixed set of public endpoints and rejects writes. The event reader needs only `SELECT` on `slug` and `published` in `store.farm_events`, with verified TLS. The optional `preview-event-covers.sql` view exposes covers only while they are attached to published events. The `/admin` path redirects to the live admin site, which enforces staff sign-in.
