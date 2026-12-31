@@ -99,8 +99,11 @@ app.use('/api', async (req, res) => {
 });
 
 const dist = fileURLToPath(new URL('../../design/template/vite-app/dist/', import.meta.url));
+const serveFrontend = (_req, res) => res.sendFile('index.html', { root: dist });
 app.get('/admin', (_req, res) => res.redirect(302, `${admin}/`));
+// These paths also appear in the Wix redirect map. The preview serves both pages on its own host.
+app.get(['/subscribe', '/merchandise'], serveFrontend);
 app.use((req, res, next) => farmLegacyRoutes(req, res, next, { isolatedPreview: true }));
 app.use(express.static(dist));
-app.get('*', (_req, res) => res.sendFile('index.html', { root: dist }));
+app.get('*', serveFrontend);
 app.listen(Number(process.env.PORT || 8080), process.env.API_BIND_HOST || '0.0.0.0', () => console.log('Read-only farm staff preview is listening.'));
