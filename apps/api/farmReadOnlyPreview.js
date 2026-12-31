@@ -7,6 +7,7 @@ import mysql from 'mysql2/promise';
 import { createStaffPreview } from './lib/staffPreview.js';
 import { listPublicFarmEvents } from './lib/farmEventStore.js';
 import { farmLegacyRoutes } from './lib/farmLegacyRoutes.js';
+import { farmDiscoveryPages } from './lib/farmDiscoveryPages.js';
 import { imageIdPattern } from './lib/newsletterContent.js';
 
 const store = 'https://store.deckfamilyfarm.com';
@@ -37,6 +38,8 @@ if (permissions.length !== (hasEventCoverGrant ? 3 : 2) || !permissions.some(lin
 
 const app = express();
 app.disable('x-powered-by');
+app.get('/robots.txt', (_req, res) => res.set('X-Robots-Tag', 'noindex, nofollow')
+  .type('text/plain').send('User-agent: *\nDisallow: /\n'));
 app.use(preview.router);
 app.get('/api/health', (_req, res) => res.json({ ok: true, mode: 'staff-content-review' }));
 app.post('/api/admin/login', express.json({ limit: '4kb' }), async (req, res) => {
@@ -131,8 +134,9 @@ app.use('/api', async (req, res) => {
 const dist = fileURLToPath(new URL('../../design/template/vite-app/dist/', import.meta.url));
 const serveFrontend = (_req, res) => res.sendFile('index.html', { root: dist });
 app.get('/admin', (_req, res) => res.redirect(302, `${admin}/`));
-// These paths also appear in the Wix redirect map. The preview serves both pages on its own host.
-app.get(['/subscribe', '/merchandise'], serveFrontend);
+// Serve the review copy before the Wix redirects for subscription and merchandise.
+app.use(farmDiscoveryPages(new URL('../../design/template/vite-app/dist/', import.meta.url), { isolatedPreview: true }));
+app.get('/merchandise', serveFrontend);
 app.use((req, res, next) => farmLegacyRoutes(req, res, next, { isolatedPreview: true }));
 app.use(express.static(dist));
 app.get('*', serveFrontend);

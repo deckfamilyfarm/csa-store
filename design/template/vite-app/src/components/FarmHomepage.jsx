@@ -5,15 +5,15 @@ import { FarmContactForm } from "./FarmContactForm.jsx";
 import { farmSiteMediaUrl } from "./farmSiteMedia.js";
 import homeMedia from "../generated/farmHomeMedia.json";
 import { farmStaging } from "../farmStagingMode.js";
+import { DELIVERY_PATH, homePage } from "../farmBuying.js";
+import { isPublicFarmAnalyticsHost, trackFarmJourneyClick, trackGoogleAnalyticsPageView } from "../analytics.js";
 import {
+  getFarmPageUrl,
   getNewsletterMenuUrl,
   getSubscribeHostUrl,
-  subscriptionStoreUrl
+  guestShopUrl
 } from "./subscribeNavigation.js";
 import "./farmHomepage.css";
-
-const farmTitle = "Deck Family Farm | Certified Organic Farm & Full Farm CSA";
-const farmDescription = "Pasture-raised meat, organic eggs and produce, and grass-fed dairy from Deck Family Farm in Junction City, Oregon. Serving Eugene, Portland, and the Willamette Valley.";
 
 const markets = [
   {
@@ -59,8 +59,9 @@ export default function FarmHomepage() {
     const originalTitle = document.title;
     const description = document.querySelector('meta[name="description"]');
     const originalDescription = description?.content;
-    document.title = farmTitle;
-    if (description) description.content = farmDescription;
+    document.title = homePage.title;
+    if (description) description.content = homePage.description;
+    if (isPublicFarmAnalyticsHost()) trackGoogleAnalyticsPageView({ title: homePage.title });
     return () => {
       document.title = originalTitle;
       if (description) description.content = originalDescription;
@@ -68,7 +69,8 @@ export default function FarmHomepage() {
   }, []);
 
   const subscribe = getSubscribeHostUrl();
-  const shop = subscriptionStoreUrl();
+  const shop = guestShopUrl();
+  const delivery = getFarmPageUrl(DELIVERY_PATH);
   const liabilityBase = isLocalStorefrontHost(window.location.hostname) ? "" : "https://store.deckfamilyfarm.com";
 
   return (
@@ -81,11 +83,16 @@ export default function FarmHomepage() {
           <img src={homePhoto("cattle-on-pasture")} alt="Cattle grazing on green pasture at Deck Family Farm"
             width="1920" height="949" fetchPriority="high" />
           <div className="container farm-hero-content">
-            <h1 id="farm-hero-title">
-              <span>Pasture-raised meat</span>
-              <span>Organic eggs &amp; produce</span>
-              <span>Grass-fed dairy</span>
-            </h1>
+            <div className="farm-hero-copy">
+              <h1 id="farm-hero-title">{homePage.heading}</h1>
+              <p>{homePage.intro}</p>
+              <p>{homePage.membership}</p>
+              <div className="farm-actions">
+                <a className="button" href={subscribe} onClick={() => trackFarmJourneyClick("join_full_farm_click")}>{farmStaging ? "Explore the sample catalog" : "Join Full Farm"}</a>
+                {!farmStaging && <a className="button alt" href={shop} onClick={() => trackFarmJourneyClick("shop_click")}>Shop as a Guest</a>}
+              </div>
+              <a className="farm-hero-delivery" href={delivery}>See delivery and pickup in your city</a>
+            </div>
           </div>
         </section>
 
@@ -105,10 +112,9 @@ export default function FarmHomepage() {
               <img className="farm-seal" src="/images/full-farm-csa-logo.png" alt="" width="88" height="88" loading="lazy" />
               <p className="eyebrow">Home of</p>
               <h2 id="farm-csa-title">Full Farm CSA</h2>
-              <p>For those seeking good food, connection to the land and community with the people who cultivate it.</p>
+              <p>Choose home delivery where available or a free pickup site. We serve Portland, Corvallis, Junction City, Salem and Eugene.</p>
               <div className="farm-actions">
-                <a className="button" href={subscribe}>Join</a>
-                <a className="button alt" href={shop}>Shop</a>
+                <a className="button" href={delivery}>See Delivery &amp; Pickup</a>
               </div>
             </div>
           </div>
@@ -117,11 +123,11 @@ export default function FarmHomepage() {
         <section className="container farm-eat farm-section" aria-labelledby="farm-eat-title">
           <h2 id="farm-eat-title">Eat fresh and local every day!</h2>
           <div className="farm-photo-links">
-            <a href={subscribe}>
+            <a href={subscribe} onClick={() => trackFarmJourneyClick("join_full_farm_click")}>
               <img src={homePhoto("market-garden")} alt="" width="759" height="850" loading="lazy" />
               <span>Join</span>
             </a>
-            <a href={shop}>
+            <a href={shop} onClick={() => trackFarmJourneyClick("shop_click")}>
               <img src={homePhoto("market-stand")} alt="" width="920" height="1050" loading="lazy" />
               <span>Shop</span>
             </a>
@@ -133,9 +139,9 @@ export default function FarmHomepage() {
           <div className="farm-shop-callout">
             <div>
               <h3>Not ready to join?</h3>
-              <p>You can still shop our farm store and get delicious local food delivered to or near you!</p>
+              <p>Order as a guest and choose a pickup site or check your address for home delivery.</p>
             </div>
-            <a className="button" href={shop}>Shop the farm store</a>
+            <a className="button" href={shop} onClick={() => trackFarmJourneyClick("shop_click")}>Shop the farm store</a>
           </div>
         </section>
 

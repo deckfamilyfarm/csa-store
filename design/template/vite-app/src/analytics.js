@@ -7,6 +7,11 @@ const GA_CROSS_DOMAIN_LINKER = {
 
 let googleAnalyticsConfigured = false;
 
+export function isPublicFarmAnalyticsHost() {
+  return typeof window !== "undefined" && import.meta.env?.VITE_FARM_STAFF_VIEW_ONLY !== 'true' &&
+    ["www.deckfamilyfarm.com", "subscribe.deckfamilyfarm.com"].includes(window.location.hostname);
+}
+
 function getGtag() {
   if (typeof window === "undefined") return null;
   window.dataLayer = window.dataLayer || [];
@@ -66,4 +71,9 @@ export function trackGoogleAnalyticsPageView({ title } = {}) {
     page_path: getCurrentPagePath()
   });
   trackedPageViews.add(pageLocation);
+}
+
+export function trackFarmJourneyClick(eventName) {
+  if (!isPublicFarmAnalyticsHost() || !ensureGoogleAnalyticsBaseCode()) return;
+  window.gtag("event", eventName);
 }

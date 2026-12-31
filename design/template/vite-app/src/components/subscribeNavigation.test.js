@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildSubscribeNavLinks, getFarmHomeUrl, subscriptionStoreUrl } from './subscribeNavigation.js';
+import { buildSubscribeNavLinks, getFarmHomeUrl, guestShopUrl, subscriptionStoreUrl } from './subscribeNavigation.js';
 
 test('all shared menus link directly to the live CSA shop, merchandise, subscribe and dropsites', () => {
   for (const origin of ['http://localhost:5176', 'http://127.0.0.1:5176', 'https://store.deckfamilyfarm.com', 'https://subscribe.deckfamilyfarm.com', 'https://dropsites.deckfamilyfarm.com', 'https://turkeys.deckfamilyfarm.com', 'https://merchandise.deckfamilyfarm.com', 'https://newsletter.deckfamilyfarm.com']) {
@@ -8,13 +8,14 @@ test('all shared menus link directly to the live CSA shop, merchandise, subscrib
     try {
       const links = buildSubscribeNavLinks().flatMap(link => link.children || [link]);
       assert.equal(getFarmHomeUrl(), origin.startsWith('http:') ? `${origin}/farm` : 'https://www.deckfamilyfarm.com/');
-      for (const [label, path] of [['About', 'the-farm'], ['Our Farmily', 'the-farmily'], ['Education', 'intern-program'], ['Farm Dogs', 'dogs'], ['Events', 'events']]) {
+      for (const [label, path] of [['About', 'the-farm'], ['Our Farmily', 'the-farmily'], ['Education', 'intern-program'], ['Farm Dogs', 'dogs'], ['Events', 'events'], ['Delivery & Pickup', 'delivery']]) {
         assert.equal(links.find(link => link.label === label).href,
           `${origin.startsWith('http:') ? origin : 'https://www.deckfamilyfarm.com'}/${path}`);
       }
       assert.deepEqual(buildSubscribeNavLinks().find(link => link.label === 'Shop'), {
         label: 'Shop', href: 'https://fullfarmcsa.deckfamilyfarm.com/'
       });
+      assert.equal(guestShopUrl(), 'https://fullfarmcsa.deckfamilyfarm.com/guest');
       assert.ok(links.every(link => !/turkey/i.test(link.label) && !/\/turkeys(?:\/|$)|\/\/turkeys\./.test(link.href)));
       assert.equal(links.find(link => link.label === 'Newsletter').href,
         origin.startsWith('http:') ? `${origin}/newsletter/` : 'https://newsletter.deckfamilyfarm.com/');

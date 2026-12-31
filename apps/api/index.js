@@ -26,6 +26,7 @@ import { createNewsletterRouters } from './routes/newsletter.js';
 import { createFarmEventRouters } from './routes/farmEvents.js';
 import { createFarmContactRouter } from './routes/farmContact.js';
 import { farmLegacyRoutes } from './lib/farmLegacyRoutes.js';
+import { farmDiscoveryPages } from './lib/farmDiscoveryPages.js';
 import { createStaffPreview } from './lib/staffPreview.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -126,6 +127,7 @@ if (serveFrontend) {
   const distDir = path.resolve(__dirname, "../../design/template/vite-app/dist");
 
   app.use(farmLegacyRoutes);
+  app.use(farmDiscoveryPages(new URL('../../design/template/vite-app/dist/', import.meta.url)));
   app.use(express.static(distDir, { index: "index.html" }));
   app.use((req, res, next) => {
     if (req.path.startsWith("/api") || (req.method !== "GET" && req.method !== "HEAD")) {

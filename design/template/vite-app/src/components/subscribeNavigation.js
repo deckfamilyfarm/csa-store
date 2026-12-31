@@ -1,5 +1,6 @@
 import { connectedPreviewUrl, isFarmPreviewHost, isLocalStorefrontHost, previewExperience } from '../storefrontRouting.js';
 import { farmStaging } from '../farmStagingMode.js';
+import { DELIVERY_PATH, GUEST_SHOP_URL, JOIN_URL } from '../farmBuying.js';
 
 export const DELIVERY_MAP_URL =
   "https://berkeleymapper.berkeley.edu/index.html?tabfile=https://raw.githubusercontent.com/jdeck88/ffcsa_scripts/refs/heads/main/localline/data/delivery_data.tsv&configfile=https://raw.githubusercontent.com/jdeck88/ffcsa_scripts/refs/heads/main/dropsite_maps/dropsites2.xml&pointDisplay=markers&hideLegendItems=true";
@@ -8,6 +9,10 @@ export const PUBLIC_NEWSLETTER_URL = "https://newsletter.deckfamilyfarm.com/";
 export function subscriptionStoreUrl() {
   if (farmStaging) return "/staging/catalog";
   return "https://fullfarmcsa.deckfamilyfarm.com/";
+}
+
+export function guestShopUrl() {
+  return farmStaging ? "/staging/catalog" : GUEST_SHOP_URL;
 }
 
 function isConnectedPreview() {
@@ -31,7 +36,7 @@ function reviewableUrl(path, liveUrl) {
 
 export function getSubscribeHostUrl() {
   if (farmStaging) return localPath("/staging/catalog");
-  return reviewableUrl("/subscribe", "https://subscribe.deckfamilyfarm.com/");
+  return reviewableUrl("/subscribe", JOIN_URL);
 }
 
 export function getDropsitesHostUrl() {
@@ -68,6 +73,7 @@ export function buildSubscribeNavLinks({ newsletterCurrent = false } = {}) {
       { label: "Education", href: getFarmPageUrl("/intern-program") },
       { label: "Farm Dogs", href: getFarmPageUrl("/dogs") }
     ] },
+    { label: "Delivery & Pickup", href: getFarmPageUrl(DELIVERY_PATH) },
     { label: "Events", href: getFarmPageUrl("/events") },
     { label: "Sample catalog", href: "/staging/catalog" }
   ];
@@ -85,6 +91,7 @@ export function buildSubscribeNavLinks({ newsletterCurrent = false } = {}) {
       label: "Full Farm CSA",
       children: [
         { label: "Subscribe", href: getSubscribeHostUrl() },
+        { label: "Delivery & Pickup", href: getFarmPageUrl(DELIVERY_PATH) },
         { label: "Become a Drop Site Host", href: getDropsitesHostUrl() }
       ]
     },

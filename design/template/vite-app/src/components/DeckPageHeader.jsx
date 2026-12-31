@@ -1,5 +1,6 @@
 import React, { useId, useRef, useState } from "react";
 import { buildSubscribeNavLinks, getFarmHomeUrl } from "./subscribeNavigation.js";
+import { trackFarmJourneyClick } from "../analytics.js";
 import "./deckPageHeader.css";
 
 export function DeckPageHeader({
@@ -102,7 +103,10 @@ export function DeckPageHeader({
                 className="subscribe-nav-single"
                 href={link.href}
                 aria-current={link.current ? "page" : undefined}
-                onClick={closeMenu}
+                onClick={() => {
+                  if (link.label === "Shop") trackFarmJourneyClick("shop_click");
+                  closeMenu();
+                }}
               >
                 {link.label}
               </a>

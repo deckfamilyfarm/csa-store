@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { fetchSubscribeAddressInsights, submitSubscribeLead, trackMarketingEvent } from "../api.js";
 import { getSiteContentValue } from "../siteContent.js";
 import { hostedUrl as newsletterSignupUrl } from "../newsletterSignup.js";
+import { DELIVERY_PATH, homeDeliveryFee, JOIN_URL, membershipPage, pickupFee } from "../farmBuying.js";
+import { trackFarmJourneyClick } from "../analytics.js";
+import { previewExperience } from "../storefrontRouting.js";
 import { SUBSCRIBE_PARTNERS } from "../data/subscribePartners.js";
 import {
   MEMBER_PORTAL_LINK_ENABLED,
@@ -13,6 +16,8 @@ import { SubscribeFooter } from "./SubscribeFooter.jsx";
 import {
   DELIVERY_MAP_URL,
   getDropsitesHostUrl,
+  getFarmPageUrl,
+  guestShopUrl,
   subscriptionStoreUrl
 } from "./subscribeNavigation.js";
 
@@ -636,10 +641,8 @@ export function SubscribePage({
     getSiteContentValue(siteContent, "subscribe", section, field, fallback);
 
   useEffect(() => {
-    const canonicalUrl = window.location.href.split("#")[0];
-    const title = "Full Farm Subscribe Page";
-    const description =
-      "Join Full Farm from Deck Family Farm for pasture-raised eggs, meat, raw dairy, and nutrient-dense local food with pickup in Portland, Eugene, Salem, Corvallis, and home delivery in qualifying Oregon areas.";
+    const canonicalUrl = JOIN_URL;
+    const { title, description } = membershipPage;
     const faqEntities = allFaqs.map((faq) => ({
       "@type": "Question",
       name: faq.question,
@@ -711,15 +714,19 @@ export function SubscribePage({
 
     document.title = title;
     ensureMetaTag("description", description);
-    ensureMetaTag("robots", "index,follow,max-image-preview:large");
+    ensureMetaTag("robots", window.location.hostname === new URL(JOIN_URL).hostname
+      ? "index,follow,max-image-preview:large" : "noindex,nofollow");
     ensureMetaTag("og:title", title, "property");
     ensureMetaTag("og:description", description, "property");
     ensureMetaTag("og:type", "website", "property");
     ensureMetaTag("og:url", canonicalUrl, "property");
     ensureCanonicalLink(canonicalUrl);
-    applyJsonLd("subscribe-organization-schema", organizationSchema);
-    applyJsonLd("subscribe-service-schema", serviceSchema);
+    if (!document.getElementById("farm-discovery-schema")) {
+      applyJsonLd("subscribe-organization-schema", organizationSchema);
+      applyJsonLd("subscribe-service-schema", serviceSchema);
+    }
     applyJsonLd("subscribe-faq-schema", faqSchema);
+    if (import.meta.env.VITE_FARM_STAFF_VIEW_ONLY === "true" || previewExperience(window.location.hostname)) return;
     trackMetaPixelPageView();
 
     const pageViewKey = window.location.href;
@@ -1073,11 +1080,11 @@ export function SubscribePage({
                 {copy("hero", "welcomeLine", "We are happy you're here.")}
               </p>
               <div className="subscribe-member-shop-cta">
-                <a className="button subscribe-member-shop-button" href={subscriptionStoreUrl()}>
-                  Browse the store
+                <a className="button subscribe-member-shop-button" href={guestShopUrl()} onClick={() => trackFarmJourneyClick("shop_click")}>
+                  Shop as a Guest
                 </a>
               </div>
-              <form className="subscribe-address-check-card" onSubmit={handleAddressCheckSubmit}>
+              <form id="delivery-address" className="subscribe-address-check-card" onSubmit={handleAddressCheckSubmit}>
                 <div>
                   <div className="eyebrow">DELIVERY AND PICKUP OPTIONS</div>
                 </div>
@@ -1120,6 +1127,7 @@ export function SubscribePage({
                 ) : null}
                 {renderAddressInsightsPanel("hero")}
               </form>
+              <p><a href={getFarmPageUrl(DELIVERY_PATH)}>See delivery and pickup options by city</a></p>
               <figure className="subscribe-hero-image-card">
                 <img
                   src="/images/subscribe-products.jpg"
@@ -1579,13 +1587,12 @@ export function SubscribePage({
             <div className="subscribe-location-copy">
               <h3>Home Delivery</h3>
               <p className="lede">
-                There is a $20 fee for home delivery with free delivery for orders over $125. See
-                map for delivery area. Eugene/Springfield/ and Junction City deliveries happen on
-                Tuesdays and Corvallis deliveries happen on Saturdays.
+                {homeDeliveryFee} Eligible addresses in Eugene, Springfield and Junction City
+                receive Tuesday deliveries. Eligible Corvallis addresses receive Saturday deliveries.
               </p>
               <h3>Drop Sites (Free)</h3>
               <p className="lede">
-                Drop site locations and days are listed below. All dropsite deliveries are free. You
+                {pickupFee} Drop site locations and days are listed below. You
                 can choose your preferred dropsite location when placing your order.
               </p>
               <button

@@ -1,4 +1,5 @@
 import { farmStaging } from './farmStagingMode.js';
+import { isDeliveryPath } from './farmBuying.js';
 
 const previewExperiences = new Map([
   ['test.deckfamilyfarm.com', 'farm'],
@@ -46,6 +47,12 @@ export function usesFarmSiteCopy(href) {
   }
   return isLocalStorefrontHost(url.hostname) &&
     /^\/(?:the-farm|the-farmily|intern-program|dogs|events|land-search|one-more-step|test|turkey|blog)\/?$|^\/(?:event-details|product-page|profile|post|farm-blog-archive)(?:\/|$)/.test(url.pathname);
+}
+
+export function usesFarmDelivery(href) {
+  const url = new URL(href);
+  return !url.hash.startsWith('#/') && isDeliveryPath(url.pathname) &&
+    (url.hostname === 'www.deckfamilyfarm.com' || isFarmPreviewHost(url.hostname) || isLocalStorefrontHost(url.hostname));
 }
 
 export function usesAdminPortal(href) {
