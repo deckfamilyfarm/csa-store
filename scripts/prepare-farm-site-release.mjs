@@ -3,7 +3,7 @@ import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { updateArchivedFullFarmCopy } from '../design/template/vite-app/src/farmBuying.js';
+import { isCurrentFarmFeedLabel, updateArchivedFullFarmCopy } from '../design/template/vite-app/src/farmBuying.js';
 
 const fromApi = createRequire(new URL('../apps/api/package.json', import.meta.url));
 const sanitizeHtml = fromApi('sanitize-html');
@@ -16,6 +16,14 @@ const pages = {
   '/dogs': 'dogs', '/land-search': 'land-search'
 };
 const homeNames = ['cattle-on-pasture', 'hero-eggs-tomatoes', 'hero-farm-tour', 'csa-produce', 'farm-table', 'market-garden', 'market-stand'];
+const deliveryPhotos = {
+  'delivery-order': '/delivery',
+  'delivery-corvallis': '/delivery/corvallis',
+  'delivery-junction-city': '/delivery/junction-city',
+  'delivery-farm-entrance': '/delivery/junction-city',
+  'delivery-salem': '/delivery/salem',
+  'delivery-van': '/delivery/eugene'
+};
 const archivePhoto = /^\/__farm-copy\/images\/([a-f0-9]{24}\.webp)$/;
 const objects = new Map();
 const photoCache = new Map();
@@ -91,13 +99,14 @@ for (const [path, kind] of Object.entries(pages)) {
   if (page.layout?.kind !== kind) throw new Error('Unexpected layout for ' + path);
   if (kind === 'about') {
     // The archival graphics are represented by their labels, so the photo bucket holds only photos.
-    page.layout.animalLabels = page.layout.animalLabels.map(({ alt }) => ({ alt }));
+    page.layout.animalLabels = page.layout.animalLabels.filter(isCurrentFarmFeedLabel).map(({ alt }) => ({ alt }));
     page.layout.certificates = page.layout.certificates.map(({ photo, blocks }) => ({ photo: { alt: photo.alt }, blocks }));
   }
   content[path] = { title: page.title, layout: await publishedLayout(page.layout, path) };
 }
 const home = {};
 for (const name of homeNames) home[name] = await media('farm-home/' + name + '.webp', '/');
+for (const [name, path] of Object.entries(deliveryPhotos)) home[name] = await media('farm-home/' + name + '.webp', path);
 
 const report = [...objects.values()].sort((a, b) => a.key.localeCompare(b.key));
 for (const item of report) item.sources.sort((a, b) => a.file.localeCompare(b.file) || a.page.localeCompare(b.page));
@@ -112,6 +121,6 @@ await writeFile(new URL('farmSitePages.json', releaseDir), JSON.stringify(conten
 await writeFile(new URL('farmHomeMedia.json', releaseDir), JSON.stringify(home, null, 2) + '\n');
 await writeFile(manifestFile, JSON.stringify({
   bucket: 'dff-website-media', region: 'sfo3', publicListing: false, intendedObjectAcl: 'public-read',
-  sourcePaths: Object.keys(pages).concat('/'), objects: report
+  sourcePaths: [...new Set(Object.keys(pages).concat('/', Object.values(deliveryPhotos)))], objects: report
 }, null, 2) + '\n');
 console.log(`Prepared ${Object.keys(content).length} public pages and ${report.length} unique photos; no network calls.`);

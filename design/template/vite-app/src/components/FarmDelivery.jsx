@@ -12,13 +12,23 @@ import { getFarmPageUrl, getSubscribeHostUrl, guestShopUrl } from "./subscribeNa
 import "./farmHomepage.css";
 
 const photos = {
-  guide: { name: "market-garden", caption: "The farm’s market garden", position: "50% 58%" },
-  portland: { name: "market-stand", caption: "Full Farm’s farmers market stand", position: "50% 56%" },
-  corvallis: { name: "csa-produce", caption: "Fresh greens and vegetables from the farm", position: "50% 60%" },
-  "junction-city": { name: "hero-farm-tour", caption: "A tour at Deck Family Farm in Junction City", position: "50% 63%" },
-  salem: { name: "hero-eggs-tomatoes", caption: "Farm eggs and seasonal produce", position: "50% 50%" },
-  eugene: { name: "farm-table", caption: "Guests sharing a harvest table at the farm", position: "50% 50%" }
+  guide: { name: "delivery-order", caption: "A Full Farm grocery order", position: "50% 50%" },
+  portland: { name: "market-stand", caption: "Deck Family Farm farmers market stand", position: "50% 56%" },
+  corvallis: {
+    name: "delivery-corvallis",
+    caption: "Benton County Courthouse in Corvallis",
+    position: "50% 40%",
+    credit: {
+      author: "Greg Keene",
+      source: "https://commons.wikimedia.org/wiki/File:Benton_County_Courthouse_Greg_Keene.jpg",
+      license: "https://creativecommons.org/licenses/by/3.0/us/"
+    }
+  },
+  "junction-city": { name: "delivery-junction-city", caption: "The Junction City water tower", position: "50% 40%" },
+  salem: { name: "delivery-salem", caption: "The Oregon State Capitol in Salem", position: "50% 46%" },
+  eugene: { name: "delivery-van", caption: "Deck Family Farm’s delivery van", position: "52% 50%" }
 };
+const farmEntrance = { name: "delivery-farm-entrance", caption: "The Deck Family Farm entrance sign on High Pass Road", position: "50% 50%" };
 
 function DeliveryPhoto({ photo, featured = false }) {
   return <img
@@ -29,6 +39,13 @@ function DeliveryPhoto({ photo, featured = false }) {
     loading={featured ? "eager" : "lazy"}
     decoding="async"
   />;
+}
+
+function PhotoCredit({ credit }) {
+  if (!credit) return null;
+  return <span className="farm-delivery-photo-credit">
+    Photo by <a href={credit.source}>{credit.author}</a> · <a href={credit.license}>CC BY 3.0 US</a> · resized and cropped for display
+  </span>;
 }
 
 export default function FarmDelivery() {
@@ -64,7 +81,7 @@ export default function FarmDelivery() {
           </header>
           <figure className="farm-delivery-feature">
             <DeliveryPhoto photo={photo} featured />
-            <figcaption>{photo.caption}</figcaption>
+            <figcaption>{photo.caption}<PhotoCredit credit={photo.credit} /></figcaption>
           </figure>
         </div>
 
@@ -74,6 +91,10 @@ export default function FarmDelivery() {
             <p>{city.service}</p>
             <ul>{city.pickup.map(site => <li key={site}>{site}</li>)}</ul>
             <p>{pickupFee} {city.homeDelivery && homeDeliveryFee}</p>
+            {city.slug === "junction-city" && <figure className="farm-delivery-feature farm-delivery-entrance">
+              <DeliveryPhoto photo={farmEntrance} featured />
+              <figcaption>{farmEntrance.caption}</figcaption>
+            </figure>}
           </section>
           <section>
             <h2>When to order</h2>
@@ -97,6 +118,7 @@ export default function FarmDelivery() {
                       <p>{service}</p>
                     </div>
                   </a>
+                  <PhotoCredit credit={photos[slug].credit} />
                 </li>
               ))}
             </ul>

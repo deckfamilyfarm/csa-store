@@ -5,5 +5,11 @@
   "csa-produce": "farm-site/v1/f59f62e1e3b478c68d89050485784d70e0ee64f345d129fce5a6eb18d7eb907b.webp",
   "farm-table": "farm-site/v1/7c7d7fa25b26940a7bbb1b2af48f21814078824a60677114b388057494519334.webp",
   "market-garden": "farm-site/v1/7d4f3a9a5e9753095f50dfd9d2f8ba191557bb7496efa9f8a408aee4b8e89eee.webp",
-  "market-stand": "farm-site/v1/bb6e17a88a271ec9ea0cbed65a74658f972b6b894cd3a7ef830417cfc1c21170.webp"
+  "market-stand": "farm-site/v1/bb6e17a88a271ec9ea0cbed65a74658f972b6b894cd3a7ef830417cfc1c21170.webp",
+  "delivery-order": "farm-site/v1/a150896948ef31717f8dc76dc7d4b3dac5acccc1cdb2130aaa1cf04de410442b.webp",
+  "delivery-corvallis": "farm-site/v1/8bd40edebd0fc413b55a7e755d4e6d464f6866fd90d25b1ffa5a8078dfc99a07.webp",
+  "delivery-junction-city": "farm-site/v1/f4ea1d8425cbc769f533fd424bf50e071bc427ebd5945c8381d3d0f6628e80c8.webp",
+  "delivery-farm-entrance": "farm-site/v1/cc18fcea6a81fedf7f30dbae738c3f2fcee7b99a64f6b4cba820d80c5af8226a.webp",
+  "delivery-salem": "farm-site/v1/a761ffeffef884d2ba4d0548b0b262d9b2a5211ccf5491ae3b54070d72221e60.webp",
+  "delivery-van": "farm-site/v1/a8e766c49cb9c5e8a7fe4330a079493242e6b02c7991b4a50df4de68dbe95b91.webp"
 }

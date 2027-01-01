@@ -5,11 +5,11 @@ export const DELIVERY_PATH = "/delivery";
 
 export const homePage = {
   title: "Deck Family Farm | Farm Food & Full Farm Membership in Oregon",
-  description: "Shop farm-raised meats, eggs and local groceries through Full Farm. Join or shop as a guest for Oregon home delivery and pickup.",
+  description: "Shop farm-raised meats, eggs, dairy and local groceries through Full Farm. Join or shop as a guest for Oregon home delivery and pickup.",
   heading: "Feeding our community since 2004",
   mission: "We farm sustainably and responsibly, with respect for the people, animals and land that support our community.",
   shoppingHeading: "Shop Full Farm",
-  intro: "Shop farm-raised meats, eggs and local groceries from Deck Family Farm and our local farm partners.",
+  intro: "Shop farm-raised meats, eggs, dairy and other groceries from Deck Family Farm and our local producers and farm partners.",
   membership: "Full Farm is our year-round, direct-purchase membership. Get grocery credit each month, choose what goes in each order and carry unused credit forward. You can also shop as a guest."
 };
 
@@ -111,4 +111,8 @@ export function updateArchivedFullFarmCopy(copy) {
   return copy
     .replaceAll("the Full Farm CSA (FFCSA)", "Full Farm")
     .replaceAll("Full Farm CSA is our retail member store", "Full Farm is our retail member store");
+}
+
+export function isCurrentFarmFeedLabel({ alt }) {
+  return !["Feed and diet are completely free of corn.", "Animals are not fed soy or soy-based products."].includes(alt);
 }

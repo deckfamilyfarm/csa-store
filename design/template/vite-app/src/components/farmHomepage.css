@@ -237,6 +237,10 @@
   background: var(--subscribe-background);
 }
 .farm-delivery-feature .farm-delivery-photo { aspect-ratio: 4 / 3; border-radius: 1rem; }
+.farm-delivery-feature.farm-delivery-entrance { max-width: 18rem; margin-top: 1.2rem; }
+.farm-delivery-entrance .farm-delivery-photo { aspect-ratio: 3 / 4; }
+.farm-delivery-photo-credit { display: block; margin-top: 0.35rem; font-size: 0.75rem; line-height: 1.45; }
+.farm-delivery-photo-credit a { text-decoration: underline; text-underline-offset: 0.12em; }
 .farm-delivery-details { margin-top: 2.25rem; }
 .farm-delivery-details > section { max-width: 46rem; margin-top: 1.75rem; }
 .farm-delivery-details h2 { font-size: clamp(1.6rem, 3vw, 2.25rem); }
@@ -249,9 +253,10 @@
   list-style: none;
   padding: 0;
 }
+.farm-delivery-cities li { display: flex; flex-direction: column; }
 .farm-delivery-card {
   display: block;
-  height: 100%;
+  flex: 1;
   overflow: hidden;
   border: 1px solid #e0ded3;
   border-radius: 0.85rem;

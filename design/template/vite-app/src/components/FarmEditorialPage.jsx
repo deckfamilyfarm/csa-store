@@ -1,6 +1,6 @@
 import React from "react";
 import { farmSiteMediaUrl } from "./farmSiteMedia.js";
-import { updateArchivedFullFarmCopy } from "../farmBuying.js";
+import { isCurrentFarmFeedLabel, updateArchivedFullFarmCopy } from "../farmBuying.js";
 import { farmStaging } from "../farmStagingMode.js";
 import { getFarmHomeUrl, getFarmPageUrl, getNewsletterMenuUrl } from "./subscribeNavigation.js";
 import "./farmEditorialPage.css";
@@ -31,6 +31,7 @@ function EditorialHero({ title, photo, children }) {
 const farmilySectionIds = ["our-story", "farm-crew", "farm-education", "our-community"];
 
 function AboutPage({ hero, intro, animals, animalLabels, certificates, health }) {
+  const currentAnimalLabels = animalLabels.filter(isCurrentFarmFeedLabel);
   return <>
     <EditorialHero title="About the Farm" photo={hero}>
       <ArchiveCopy blocks={intro.slice(0, 1)} />
@@ -53,9 +54,9 @@ function AboutPage({ hero, intro, animals, animalLabels, certificates, health })
             <div><h3>{title}</h3><ArchiveCopy blocks={blocks} /></div>
           </article>)}
         </div>
-        {animalLabels.length > 0 && <details className="farm-animal-labels">
+      {currentAnimalLabels.length > 0 && <details className="farm-animal-labels">
           <summary>Animal care and feed labels</summary>
-          <ul>{animalLabels.map(photo => <li key={photo.alt}>{photo.src ? <Photo photo={photo} /> : photo.alt}</li>)}</ul>
+        <ul>{currentAnimalLabels.map(photo => <li key={photo.alt}>{photo.src ? <Photo photo={photo} /> : photo.alt}</li>)}</ul>
         </details>}
       </section>
       <section id="farm-certifications">
