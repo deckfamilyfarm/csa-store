@@ -77,13 +77,14 @@ function FarmCopyContent({ view, path }) {
 
 export default function FarmSiteCopy() {
   const path = window.location.pathname.replace(/\/$/, "");
+  const isEventsPage = path === "/events" || path.startsWith("/event-details/");
   const [view, setView] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     async function loadPage() {
-      if (path === "/events" || path.startsWith("/event-details/")) {
+      if (isEventsPage) {
         const next = await readEvents(path, signal);
         if (!signal.aborted) setView(next);
         return;
@@ -107,14 +108,14 @@ export default function FarmSiteCopy() {
       if (!signal.aborted) setView({ title: "Page unavailable", note: error.message });
     });
     return () => controller.abort();
-  }, [path]);
+  }, [path, isEventsPage]);
 
   useEffect(() => {
     if (view) document.title = view.title + " | Deck Family Farm";
   }, [view]);
 
   return <div className="subscribe-page farm-copy">
-    <DeckPageHeader />
+    <DeckPageHeader happeningsCurrent={isEventsPage ? "events" : undefined} />
     <main><FarmCopyContent view={view} path={path} /></main>
     <SubscribeFooter />
   </div>;

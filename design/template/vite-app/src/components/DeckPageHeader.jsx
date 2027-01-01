@@ -4,11 +4,11 @@ import { trackFarmJourneyClick } from "../analytics.js";
 import "./deckPageHeader.css";
 
 export function DeckPageHeader({
-  newsletterCurrent = false,
+  happeningsCurrent,
   authLabel = "",
   onAuthAction = null
 }) {
-  const navLinks = buildSubscribeNavLinks({ newsletterCurrent });
+  const navLinks = buildSubscribeNavLinks({ happeningsCurrent });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState(null);
   const navId = useId();
@@ -67,7 +67,7 @@ export function DeckPageHeader({
             Array.isArray(link.children) && link.children.length > 0 ? (
               <div
                 key={link.label}
-                className="subscribe-nav-group"
+                className={`subscribe-nav-group${link.children.some(child => child.current) ? " is-current" : ""}`}
                 onKeyDown={(event) => {
                   if (event.key === "Escape" && openGroup === link.label) {
                     event.stopPropagation();
@@ -90,6 +90,7 @@ export function DeckPageHeader({
                     <a
                       key={`${link.label}-${child.label}-${child.href}`}
                       href={child.href}
+                      aria-current={child.current ? "location" : undefined}
                       onClick={() => {
                         if (child.analyticsEvent) trackFarmJourneyClick(child.analyticsEvent);
                         closeMenu();

@@ -33,7 +33,7 @@ function routeFor(location) {
 
 function NewsletterHeader({ kind, latest }) {
   return <>
-    <DeckPageHeader newsletterCurrent />
+    <DeckPageHeader happeningsCurrent={kind === 'blog' ? 'blog' : 'newsletter'} />
     <div className="newsletter-header">
       <nav className="container newsletter-section-nav" aria-label="Newsletter and blog">
         <a href={newsletterHomeUrl()} aria-current={kind === 'issue' ? (latest ? 'page' : 'location') : undefined}>Newsletter</a>

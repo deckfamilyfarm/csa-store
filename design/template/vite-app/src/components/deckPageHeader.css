@@ -109,7 +109,10 @@
 .subscribe-nav-group-links a:hover { background: var(--mist); }
 .subscribe-header :is(a, button):hover { color: var(--barn); }
 .subscribe-header :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.subscribe-nav-single[aria-current="page"] { text-decoration: underline; text-underline-offset: 0.3em; }
+:is(.subscribe-nav-single[aria-current="page"], .subscribe-nav-group.is-current > button, .subscribe-nav-group-links a[aria-current]) {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
 
 .subscribe-mobile-menu-button {
   display: none;

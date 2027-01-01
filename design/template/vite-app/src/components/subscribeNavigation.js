@@ -65,7 +65,7 @@ export function getFarmPageUrl(path) {
     ? localPath(path) : `https://www.deckfamilyfarm.com${path}`;
 }
 
-export function buildSubscribeNavLinks({ newsletterCurrent = false } = {}) {
+export function buildSubscribeNavLinks({ happeningsCurrent } = {}) {
   if (farmStaging) return [
     { label: "Our Farm", children: [
       { label: "About", href: getFarmPageUrl("/the-farm") },
@@ -74,7 +74,7 @@ export function buildSubscribeNavLinks({ newsletterCurrent = false } = {}) {
       { label: "Farm Dogs", href: getFarmPageUrl("/dogs") }
     ] },
     { label: "Delivery & Pickup", href: getFarmPageUrl(DELIVERY_PATH) },
-    { label: "Events", href: getFarmPageUrl("/events") },
+    { label: "Events", href: getFarmPageUrl("/events"), current: happeningsCurrent === "events" },
     { label: "Sample catalog", href: "/staging/catalog" }
   ];
   return [
@@ -95,8 +95,14 @@ export function buildSubscribeNavLinks({ newsletterCurrent = false } = {}) {
         { label: "Become a Drop Site Host", href: getDropsitesHostUrl() }
       ]
     },
-    { label: "Newsletter", href: getNewsletterMenuUrl(), current: newsletterCurrent },
-    { label: "Events", href: getFarmPageUrl("/events") },
+    {
+      label: "Happenings",
+      children: [
+        { label: "Newsletter", href: getNewsletterMenuUrl(), current: happeningsCurrent === "newsletter" },
+        { label: "Blog", href: reviewableUrl("/newsletter/blog", `${PUBLIC_NEWSLETTER_URL}blog`), current: happeningsCurrent === "blog" },
+        { label: "Events", href: getFarmPageUrl("/events"), current: happeningsCurrent === "events" }
+      ]
+    },
     {
       label: "Shop",
       children: [

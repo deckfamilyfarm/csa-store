@@ -24,7 +24,16 @@ test('all shared menus link directly to the live CSA shop, merchandise, subscrib
       assert.equal(links.find(link => link.label === 'Newsletter').href,
         origin.startsWith('http:') ? `${origin}/newsletter/` : 'https://newsletter.deckfamilyfarm.com/');
       assert.equal(links.find(link => link.label === 'Newsletter').current, false);
-      assert.equal(buildSubscribeNavLinks({ newsletterCurrent: true }).find(link => link.current).label, 'Newsletter');
+      const happenings = menu.find(link => link.label === 'Happenings');
+      assert.deepEqual(happenings.children.map(({ label }) => label), ['Newsletter', 'Blog', 'Events']);
+      assert.equal(happenings.children[1].href,
+        origin.startsWith('http:') ? `${origin}/newsletter/blog` : 'https://newsletter.deckfamilyfarm.com/blog');
+      assert.ok(menu.every(link => !happenings.children.some(child => child.label === link.label)));
+      for (const child of happenings.children) {
+        const current = buildSubscribeNavLinks({ happeningsCurrent: child.label.toLowerCase() })
+          .find(link => link.label === 'Happenings').children.filter(link => link.current);
+        assert.deepEqual(current.map(link => link.label), [child.label]);
+      }
       for (const [label, route] of [['Merchandise', 'merchandise'], ['Subscribe', 'subscribe'], ['Become a Drop Site Host', 'dropsites']]) {
         assert.equal(links.find(link => link.label === label).href,
           origin.startsWith('http:') ? `${origin}/${route}` : `https://${route}.deckfamilyfarm.com/`);
@@ -41,6 +50,11 @@ test('the connected preview sends Shop to the live CSA store and keeps merchandi
     const { children } = links.find(link => link.label === 'Shop');
     assert.equal(children.find(link => link.label === 'Full Farm Shopping').href, subscriptionStoreUrl());
     assert.equal(children.find(link => link.label === 'Merchandise').href, 'https://test.deckfamilyfarm.com/merchandise');
+    assert.deepEqual(links.find(link => link.label === 'Happenings').children.map(link => link.href), [
+      'https://test.deckfamilyfarm.com/newsletter/',
+      'https://test.deckfamilyfarm.com/newsletter/blog',
+      'https://test.deckfamilyfarm.com/events'
+    ]);
   } finally {
     delete globalThis.window;
   }

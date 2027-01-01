@@ -42,28 +42,18 @@ export function SubscribeFooter() {
 
   return <>
     <footer className="subscribe-footer" id="contact">
-      <div className="container subscribe-footer-row">
+      <div className="container">
         <div className="subscribe-footer-brands">
           <div className="subscribe-footer-brand">
             <img className="subscribe-footer-logo" src="/images/subscribe-footer-logo.avif" alt="" width="56" height="56" />
-            <div>
-              <strong className="subscribe-footer-wordmark">Deck Family Farm</strong>
-              <p>We raise animals on pasture in Junction City, Oregon.</p>
-            </div>
+            <strong className="subscribe-footer-wordmark">Deck Family Farm</strong>
+            <p>We raise animals on pasture in Junction City, Oregon.</p>
           </div>
           <div className="subscribe-footer-brand">
             <img className="subscribe-footer-logo" src="/images/full-farm-csa-logo.png" alt="" width="56" height="56" />
-            <div>
-              <strong className="subscribe-footer-wordmark">Full Farm</strong>
-              <p>Our year-round grocery membership for farm food and local goods.</p>
-            </div>
+            <strong className="subscribe-footer-wordmark">Full Farm</strong>
+            <p>Our year-round membership for farm food and local groceries.</p>
           </div>
-        </div>
-        <div className="subscribe-footer-contact">
-          <div>25362 High Pass Road</div>
-          <div>Junction City, OR 97448</div>
-          <button type="button" className="button" aria-haspopup="dialog" onClick={openContact}>Contact Us</button>
-          {!farmStaging && <a className="subscribe-footer-staff-login" href={local ? "/admin" : "https://admin.deckfamilyfarm.com/"}>Staff login</a>}
         </div>
         {!farmStaging && <div className="subscribe-footer-links">
           <SubscribeEmailSignupLink readOnly={reviewOnly} />
@@ -71,15 +61,26 @@ export function SubscribeFooter() {
             <GoogleIcon />
             <span>Leave us a review</span>
           </a>
-          <nav className="subscribe-footer-releases" aria-label="Liability releases">
-            <span>Liability releases</span>
-            <ul>
-              {liabilityLinks.map(([slug, label]) => <li key={slug}>
-                <a href={`${releaseBase}/liability/${slug}`} aria-label={`${label} liability release`}>{label}</a>
-              </li>)}
-            </ul>
-          </nav>
         </div>}
+      </div>
+      <div className="subscribe-footer-utility">
+        <div className="container subscribe-footer-utility-row">
+          <div className="subscribe-footer-contact">
+            <address>25362 High Pass Road<span className="subscribe-footer-address-divider">, </span><span>Junction City, OR 97448</span></address>
+            <button type="button" aria-haspopup="dialog" onClick={openContact}>Contact Us</button>
+          </div>
+          {!farmStaging && <div className="subscribe-footer-resources">
+            <nav className="subscribe-footer-releases" aria-label="Liability releases">
+              <span>Liability releases</span>
+              <ul>
+                {liabilityLinks.map(([slug, label]) => <li key={slug}>
+                  <a href={`${releaseBase}/liability/${slug}`} aria-label={`${label} liability release`}>{label}</a>
+                </li>)}
+              </ul>
+            </nav>
+            <a className="subscribe-footer-staff-login" href={local ? "/admin" : "https://admin.deckfamilyfarm.com/"}>Staff login</a>
+          </div>}
+        </div>
       </div>
     </footer>
     <dialog className="farm-contact-dialog" ref={dialog} aria-labelledby={titleId}
