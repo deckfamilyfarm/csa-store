@@ -31,18 +31,6 @@ function routeFor(location) {
   return { kind: 'issue', invalid: true };
 }
 
-function NewsletterHeader({ kind, latest }) {
-  return <>
-    <DeckPageHeader happeningsCurrent={kind === 'blog' ? 'blog' : 'newsletter'} />
-    <div className="newsletter-header">
-      <nav className="container newsletter-section-nav" aria-label="Newsletter and blog">
-        <a href={newsletterHomeUrl()} aria-current={kind === 'issue' ? (latest ? 'page' : 'location') : undefined}>Newsletter</a>
-        <a href={newsletterUrl('blog')} aria-current={kind === 'blog' ? 'page' : undefined}>Blog Entries</a>
-      </nav>
-    </div>
-  </>;
-}
-
 function NewsletterSignupBanner() {
   if (!signupUrl) return null;
   return <aside className="newsletter-signup-banner" aria-label="Newsletter signup">
@@ -148,7 +136,7 @@ export function NewsletterStorefront() {
 
 
   return <div className="subscribe-page newsletter-site">
-    <NewsletterHeader kind={kind} latest={latest} />
+    <DeckPageHeader happeningsCurrent={kind === 'blog' ? 'blog' : 'newsletter'} />
     <main id="newsletter-main">
       <NewsletterSignupBanner />
       {!reading && !invalid && <div className={`newsletter-hero newsletter-hero-${kind}`}>

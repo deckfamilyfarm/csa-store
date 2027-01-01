@@ -1323,6 +1323,7 @@ img {
 .subscribe-footer-links {
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
   gap: 8px 22px;
   padding: 12px 0 14px;

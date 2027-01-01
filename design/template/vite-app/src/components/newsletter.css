@@ -19,24 +19,8 @@
 
 .newsletter-site main { flex: 1; }
 .newsletter-frame { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
-.newsletter-header { background: #fff; border-bottom: 1px solid var(--news-line); }
-.newsletter-section-nav {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  column-gap: 2rem;
-}
 .newsletter-back:hover { text-decoration: underline; text-underline-offset: .25em; }
 
-.newsletter-section-nav a {
-  padding: .9rem 0 .75rem;
-  border-bottom: 3px solid transparent;
-  text-decoration: none;
-  font-size: .96rem;
-  font-weight: 650;
-}
-.newsletter-section-nav a[aria-current],
-.newsletter-section-nav a:hover { border-color: var(--news-accent); }
 .newsletter-signup-banner {
   background: var(--mist);
   border-bottom: 1px solid var(--news-line);
@@ -329,8 +313,6 @@
 
 @media (max-width: 545px) {
   .newsletter-frame { width: calc(100% - 30px); }
-  .newsletter-section-nav { column-gap: 1rem; }
-  .newsletter-section-nav a { font-size: .86rem; }
   .newsletter-main { padding-top: 1.35rem; }
   .newsletter-main-issues { padding-top: .85rem; }
   .newsletter-blog-grid { grid-template-columns: 1fr; }
