@@ -160,8 +160,28 @@
 .farm-animal-labels ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0.75rem; padding: 0; }
 .farm-animal-labels img { width: 4rem; height: 4rem; object-fit: contain; }
 .farm-certification-list { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; margin: 0; padding: 0; }
-.farm-certification-list li { padding: 1.25rem; background: var(--mist); border-radius: var(--radius); }
-.farm-certification-list img { width: 6.5rem; height: 5.5rem; object-fit: contain; object-position: left center; margin-bottom: 0.8rem; }
+.farm-certification-list li {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  background: var(--mist);
+  border-radius: var(--radius);
+  text-align: center;
+}
+.farm-certification-mark {
+  display: grid;
+  place-items: center;
+  width: 7rem;
+  height: 7rem;
+  padding: 0.5rem;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+.farm-certification-mark img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.farm-certification-list h3 { margin: 0 0 0.25rem; font-size: 1.35rem; }
+.farm-certification-list p { margin: 0; line-height: 1.45; }
 .farm-land-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(1rem, 3vw, 2rem); align-items: start; }
 .farm-land-grid > section { padding: clamp(1.25rem, 3vw, 2.5rem); border-radius: var(--radius); background: var(--cream); }
 .farm-land-grid > section:nth-child(2) { background: var(--mist); }
@@ -170,6 +190,8 @@
 @media (max-width: 720px) {
   .farm-editorial-lead-grid, .farm-editorial-feature, .farm-editorial-education,
   .farm-editorial-application, .farm-editorial-breeds, .farm-certification-list, .farm-land-grid { grid-template-columns: 1fr; }
+  .farm-certification-list li { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; text-align: left; }
+  .farm-certification-mark { width: 5.5rem; height: 5.5rem; }
   .farm-editorial-feature:nth-child(even) > img { grid-row: auto; }
   .farm-editorial-education-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

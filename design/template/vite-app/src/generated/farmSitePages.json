@@ -39,7 +39,8 @@
         {
           "title": "Pastured Chickens & Turkeys",
           "blocks": [
-            "<p>Deck Family Farm pasture-raised roasters and turkeys grazed in fields where up to 20% of their diet is grass, herbs, and clover. Roasters are Cornish-Rock Cross and turkey breedss are Red Bourbon, Narragansett, Bronze, Royal Palm and Blue Slate breeds. Birds are moved daily to fresh forage, keeping them well-fed and happy.  We also raise Bourbon, Bronze, and White Turkeys. All birds are raised on pasture and housed at night to prevent predation.​</p>"
+            "<p>At Deck Family Farm, we raise Cornish-Rock Cross and Red Ranger chickens for roasting. We also sell stewing hens from our laying flock once their laying years are over. Our turkeys include Heritage Bronze, Heritage Black, and Broad Breasted White.</p>",
+            "<p>We move our birds to fresh pasture daily, where they forage for grasses, herbs, and clover that can make up to 20% of their diet. At night, we house them to protect them from predators.</p>"
           ],
           "photo": {
             "type": "photo",
@@ -89,28 +90,19 @@
       ],
       "certificates": [
         {
-          "photo": {
-            "alt": "Salmon Safe Certification Icon: Deck Family Farm – Certified Salmon Safe, promoting water quality and habitat protection."
-          },
-          "blocks": [
-            "<p>Salmon Safe certification is a designation given to farms that meet specific criteria aimed at protecting salmon habitat and water quality. Farms that are certified as Salmon Safe have implemented practices that minimize their impact on salmon and their ecosystems.</p>"
-          ]
+          "title": "Salmon-Safe",
+          "logo": "/images/certifications/salmon-safe.png",
+          "description": "Our farm practices protect water quality and wild salmon habitat."
         },
         {
-          "photo": {
-            "alt": "American Grassfed Certification Icon: Deck Family Farm – Certified American Grassfed, ensuring pasture-raised and grass-fed standards."
-          },
-          "blocks": [
-            "<p>By being certified American Grass-Fed, a farm demonstrates its commitment to sustainable and ethical farming practices. It provides consumers with the assurance that the meat and dairy products from the farm come from animals that have been raised in a natural and humane manner.</p>"
-          ]
+          "title": "American Grassfed",
+          "logo": "/images/certifications/american-grassfed.png",
+          "description": "The American Grassfed Association certifies our grass-fed beef program."
         },
         {
-          "photo": {
-            "alt": "Oregon Tilth Certification Icon: Deck Family Farm – Certified Organic by Oregon Tilth for sustainable and organic farming practices."
-          },
-          "blocks": [
-            "<p>When a farm is certified organic by Oregon Tilth, it means that the farm has met the organic standards and regulations set by Oregon Tilth, which is a leading organic certification agency. These standards ensure that the farm follows sustainable farming practices, avoids the use of synthetic chemicals, genetically modified organisms (GMOs), and irradiation, and meets the specific requirements set by Oregon Tilth for organic certification.</p>"
-          ]
+          "title": "Oregon Tilth",
+          "logo": "/images/certifications/oregon-tilth.png",
+          "description": "Oregon Tilth certifies our pastures, laying hens, and beef herds as organic."
         }
       ],
       "health": [

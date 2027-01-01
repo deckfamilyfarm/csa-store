@@ -1,4 +1,5 @@
 import React from "react";
+import { certificates, poultryCopy, poultryTitle } from "../data/farmAboutContent.js";
 import { farmSiteMediaUrl } from "./farmSiteMedia.js";
 import { isCurrentFarmFeedLabel, updateArchivedFullFarmCopy } from "../farmBuying.js";
 import { farmStaging } from "../farmStagingMode.js";
@@ -30,7 +31,7 @@ function EditorialHero({ title, photo, children }) {
 
 const farmilySectionIds = ["our-story", "farm-crew", "farm-education", "our-community"];
 
-function AboutPage({ hero, intro, animals, animalLabels, certificates, health }) {
+function AboutPage({ hero, intro, animals, animalLabels, health }) {
   const currentAnimalLabels = animalLabels.filter(isCurrentFarmFeedLabel);
   return <>
     <EditorialHero title="About the Farm" photo={hero}>
@@ -51,7 +52,7 @@ function AboutPage({ hero, intro, animals, animalLabels, certificates, health })
         <div className="farm-animal-grid">
           {animals.map(({ title, photo, blocks }) => <article className="farm-animal-card" key={title}>
             <Photo photo={photo} />
-            <div><h3>{title}</h3><ArchiveCopy blocks={blocks} /></div>
+            <div><h3>{title}</h3><ArchiveCopy blocks={title === poultryTitle ? poultryCopy : blocks} /></div>
           </article>)}
         </div>
       {currentAnimalLabels.length > 0 && <details className="farm-animal-labels">
@@ -62,9 +63,12 @@ function AboutPage({ hero, intro, animals, animalLabels, certificates, health })
       <section id="farm-certifications">
         <h2>Certifications</h2>
         <ul className="farm-certification-list">
-          {certificates.map(({ photo, blocks }) => <li key={photo.alt}>
-            {photo.src ? <Photo photo={photo} /> : <p><strong>{photo.alt.split(" Certification Icon:")[0]}</strong></p>}
-            <ArchiveCopy blocks={blocks} />
+          {certificates.map(({ title, logo, description }) => <li key={title}>
+            <div className="farm-certification-mark"><img src={logo} alt="" loading="lazy" /></div>
+            <div>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </div>
           </li>)}
         </ul>
       </section>

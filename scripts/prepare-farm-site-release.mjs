@@ -3,6 +3,7 @@ import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import sharp from 'sharp';
+import { certificates, poultryCopy, poultryTitle } from '../design/template/vite-app/src/data/farmAboutContent.js';
 import { isCurrentFarmFeedLabel, updateArchivedFullFarmCopy } from '../design/template/vite-app/src/farmBuying.js';
 
 const fromApi = createRequire(new URL('../apps/api/package.json', import.meta.url));
@@ -98,9 +99,11 @@ for (const [path, kind] of Object.entries(pages)) {
   const page = await readJson(new URL(join('site-preview/pages', id + '.json'), archive));
   if (page.layout?.kind !== kind) throw new Error('Unexpected layout for ' + path);
   if (kind === 'about') {
-    // The archival graphics are represented by their labels, so the photo bucket holds only photos.
     page.layout.animalLabels = page.layout.animalLabels.filter(isCurrentFarmFeedLabel).map(({ alt }) => ({ alt }));
-    page.layout.certificates = page.layout.certificates.map(({ photo, blocks }) => ({ photo: { alt: photo.alt }, blocks }));
+    const poultry = page.layout.animals.find(animal => animal.title === poultryTitle);
+    if (!poultry) throw new Error('Missing poultry card on the About page.');
+    poultry.blocks = poultryCopy;
+    page.layout.certificates = certificates;
   }
   content[path] = { title: page.title, layout: await publishedLayout(page.layout, path) };
 }
