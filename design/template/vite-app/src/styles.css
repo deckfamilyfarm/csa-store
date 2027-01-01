@@ -1281,67 +1281,94 @@ img {
 }
 
 .subscribe-footer-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: clamp(22px, 3vw, 44px);
 }
 
-.subscribe-footer-brand,
-.subscribe-footer-contact,
-.subscribe-footer-links {
+.subscribe-footer-brands {
   display: grid;
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
 }
 
 .subscribe-footer-brand {
-  max-width: 420px;
-}
-
-.subscribe-footer-brand-top {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
 }
 
 .subscribe-footer-logo {
   display: block;
-  width: auto;
-  max-height: 78px;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
 }
 
 .subscribe-footer-wordmark {
   display: block;
-  font-family: var(--subscribe-serif);
-  font-size: clamp(30px, 3vw, 40px);
-  line-height: 0.95;
+  font: 700 clamp(23px, 2.4vw, 31px)/1.05 var(--subscribe-serif);
   color: #ffffff;
+}
+
+.subscribe-footer-brand p {
+  max-width: 25ch;
+  margin: 4px 0 0;
+  font-size: .9rem;
+  line-height: 1.45;
 }
 
 .subscribe-footer-contact {
+  display: grid;
+  justify-items: start;
   color: rgba(255, 255, 255, 0.92);
+  font-size: .9rem;
   line-height: 1.6;
 }
 
-.subscribe-footer strong,
-.subscribe-footer .small {
-  color: #ffffff;
-}
-
 .subscribe-footer-contact .button {
-  justify-self: start;
-  margin-top: 4px;
+  margin-top: 8px;
 }
 
 .subscribe-footer-staff-login {
+  margin-top: 6px;
   color: inherit;
+  font-size: .82rem;
   text-decoration: underline;
   text-underline-offset: 2px;
-  white-space: nowrap;
 }
 
 .subscribe-footer-links {
-  justify-items: end;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.subscribe-footer-releases {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .5rem;
+  font-size: .82rem;
+  color: #fff3f6;
+}
+
+.subscribe-footer-releases ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subscribe-footer-releases a {
+  display: inline-block;
+  padding: 3px 0;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .subscribe-footer :is(.subscribe-footer-contact, .subscribe-footer-links) .button {
@@ -1944,28 +1971,27 @@ html:has(.farm-contact-dialog[open]) { overflow: hidden; }
 .subscribe-review-link {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-height: 30px;
   color: #ffffff;
-  text-decoration: none;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 650;
+  font-size: .9rem;
 }
 
-.subscribe-review-link-star {
-  width: 40px;
-  height: 40px;
-  display: inline-grid;
-  place-items: center;
-  border: 1.5px solid rgba(255, 255, 255, 0.9);
-  border-radius: 999px;
-  font-size: 22px;
-  line-height: 1;
+.subscribe-footer-google {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  padding: 4px;
+  border-radius: 50%;
+  background: white;
 }
 
-.subscribe-review-link:hover,
-.subscribe-review-link:hover .subscribe-review-link-star {
+.subscribe-footer :is(.subscribe-review-link, .subscribe-footer-releases a):hover {
   color: rgba(255, 244, 215, 1);
-  border-color: rgba(255, 244, 215, 1);
 }
 
 .dropsites-page {
@@ -5669,8 +5695,11 @@ html:has(.farm-contact-dialog[open]) { overflow: hidden; }
   }
 
   .subscribe-footer-row {
-    flex-direction: column;
-    align-items: flex-start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .subscribe-footer-brands {
+    grid-column: 1 / -1;
   }
 
   .subscribe-hero-grid,
@@ -5973,8 +6002,7 @@ html:has(.farm-contact-dialog[open]) { overflow: hidden; }
     align-items: stretch;
   }
 
-  .subscribe-page .button-row .button,
-  .subscribe-page .button-row .subscribe-review-link {
+  .subscribe-page .button-row .button {
     width: 100%;
     justify-content: center;
   }
@@ -6057,21 +6085,14 @@ html:has(.farm-contact-dialog[open]) { overflow: hidden; }
     grid-template-columns: 1fr;
   }
 
-  .subscribe-footer-brand {
-    max-width: none;
-  }
-
-  .subscribe-footer-wordmark {
-    font-size: 28px;
-  }
-
-  .subscribe-footer-links {
-    justify-items: stretch;
-    width: 100%;
-  }
-
   .subscribe-plan-card.featured {
     transform: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .subscribe-footer-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

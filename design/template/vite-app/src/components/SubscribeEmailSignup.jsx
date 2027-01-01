@@ -1,16 +1,17 @@
 import React, { useEffect, useRef } from "react";
-import { getSubscribeHostUrl } from "./subscribeNavigation.js";
+import { getSubscribeHostUrl, PUBLIC_NEWSLETTER_URL } from "./subscribeNavigation.js";
 import { embedUrl, hostedUrl } from "../newsletterSignup.js";
 
 const SIGNUP_SECTION_ID = "email-updates";
 const signupEnabled = Boolean(embedUrl && hostedUrl);
 
-export function SubscribeEmailSignupLink() {
-  if (!signupEnabled) return null;
+export function SubscribeEmailSignupLink({ readOnly = false }) {
+  if (!signupEnabled && !readOnly) return null;
+  const href = readOnly ? PUBLIC_NEWSLETTER_URL : `${getSubscribeHostUrl()}#${SIGNUP_SECTION_ID}`;
 
   return (
-    <a className="button" href={`${getSubscribeHostUrl()}#${SIGNUP_SECTION_ID}`}>
-      Get Full Farm emails
+    <a className="button" href={href}>
+      Receive our newsletter!
     </a>
   );
 }
@@ -45,12 +46,12 @@ export function SubscribeEmailSignup() {
       ref={sectionRef}
     >
       <div className="container">
-        <h2 className="h2" id="email-updates-title">Get Full Farm emails</h2>
-        <p>Get farm news, CSA updates, and seasonal announcements by email.</p>
+        <h2 className="h2" id="email-updates-title">Receive our newsletter!</h2>
+        <p>Get farm news, Full Farm updates, and seasonal announcements by email.</p>
         <a href={hostedUrl} target="_blank" rel="noreferrer">
           Open signup form in a new tab
         </a>
-        <iframe src={embedUrl} title="Full Farm email signup form" loading="lazy" />
+        <iframe src={embedUrl} title="Newsletter signup form" loading="lazy" />
       </div>
     </section>
   );

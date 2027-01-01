@@ -88,6 +88,32 @@
 .newsletter-main-issues { max-width: 740px; padding-block: 1.25rem 3rem; }
 .newsletter-main-issues .newsletter-back { margin-bottom: .8rem; font-size: .92rem; }
 
+.newsletter-search {
+  display: grid;
+  gap: .4rem;
+  max-width: 38rem;
+  margin-bottom: 1.25rem;
+}
+.newsletter-search label { font-weight: 650; }
+.newsletter-search-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+}
+.newsletter-search-controls input,
+.newsletter-search-controls button {
+  min-height: 44px;
+  padding: .45rem .75rem;
+  border: 1px solid var(--news-line);
+  border-radius: 6px;
+  font: inherit;
+}
+.newsletter-search-controls input { flex: 1 1 12rem; min-width: 0; background: #fff; color: inherit; }
+.newsletter-search-controls button { background: var(--news-accent); border-color: var(--news-accent); color: white; cursor: pointer; font-weight: 650; }
+.newsletter-search-controls a { padding: .45rem .15rem; font-weight: 650; }
+.newsletter-search-results { margin: 0 0 1rem; color: var(--news-muted); overflow-wrap: anywhere; }
+
 .newsletter-filters {
   display: flex;
   flex-wrap: wrap;

@@ -43,6 +43,40 @@ export function fetchNewsletter(kind, slug, query, signal) {
   return requestNewsletter(`entries/${kind}${path}${query || ''}`, signal);
 }
 
+export const blogSearchLimit = 120;
+
+export function normalizeBlogSearch(value) {
+  return value.slice(0, blogSearchLimit).trim().replace(/\s+/g, ' ');
+}
+
+export async function searchBlogEntries(topic, page, search, signal) {
+  const fetchPage = number => fetchNewsletter('blog', null, `?${new URLSearchParams({ topic, page: number })}`, signal);
+  const first = await fetchPage(1);
+  const { pageSize } = first;
+  const terms = normalizeBlogSearch(search).toLowerCase().split(' ');
+  const matches = new Map();
+  const addMatches = ({ entries }) => {
+    for (const entry of entries) {
+      const text = [entry.title, entry.summary, ...entry.topics].join(' ').toLowerCase();
+      if (terms.every(term => text.includes(term))) matches.set(entry.slug, entry);
+    }
+  };
+  addMatches(first);
+  const pages = Math.ceil(first.total / pageSize);
+  const batchSize = 4;
+  for (let start = 2; start <= pages; start += batchSize) {
+    const remaining = Math.min(batchSize, pages - start + 1);
+    const batch = await Promise.all(Array.from({ length: remaining }, (_, index) => fetchPage(start + index)));
+    batch.forEach(addMatches);
+  }
+  return {
+    entries: Array.from(matches.values()).slice((page - 1) * pageSize, page * pageSize),
+    topics: first.topics,
+    total: matches.size,
+    pageSize
+  };
+}
+
 export function fetchLatestNewsletter(signal) {
   return requestNewsletter('latest-issue', signal);
 }

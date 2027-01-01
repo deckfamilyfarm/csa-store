@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
-  fetchLatestNewsletter, fetchNewsletter, newsletterBase, newsletterDate, newsletterHomeUrl,
-  newsletterUrl, publicNewsletterImage
+  blogSearchLimit, fetchLatestNewsletter, fetchNewsletter, newsletterBase, newsletterDate, newsletterHomeUrl,
+  newsletterUrl, normalizeBlogSearch, publicNewsletterImage, searchBlogEntries
 } from '../newsletterApi.js';
 import { hostedUrl as signupUrl } from '../newsletterSignup.js';
 import { isLocalStorefrontHost } from '../storefrontRouting.js';
@@ -86,11 +86,32 @@ function BlogList({ entries }) {
   </div>;
 }
 
-function listUrl(kind, topic, page = 1) {
+function listUrl(kind, { topic, page = 1, search } = {}) {
   const params = new URLSearchParams();
   if (topic) params.set('topic', topic);
+  if (search) params.set('q', search);
   if (page > 1) params.set('page', page);
   return newsletterUrl(kind) + (params.size ? `?${params}` : '');
+}
+
+function BlogSearch({ topic, search }) {
+  function submit(event) {
+    event.preventDefault();
+    const query = normalizeBlogSearch(new FormData(event.currentTarget).get('q'));
+    window.location.assign(listUrl('blog', { topic, search: query }));
+  }
+
+  return <form role="search" aria-label="Blog" className="newsletter-search" method="get"
+    action={newsletterUrl('blog')} onSubmit={submit}>
+    <label htmlFor="blog-search">Search blog entries</label>
+    {topic && <input type="hidden" name="topic" value={topic} />}
+    <div className="newsletter-search-controls">
+      <input id="blog-search" name="q" type="search" defaultValue={search}
+        maxLength={blogSearchLimit} placeholder="Try a recipe, topic, or title" />
+      <button type="submit">Search</button>
+      {search && <a href={listUrl('blog', { topic })}>Clear search</a>}
+    </div>
+  </form>;
 }
 
 export function NewsletterStorefront() {
@@ -103,18 +124,23 @@ export function NewsletterStorefront() {
   const sectionTitle = kind === 'blog' ? 'Blog Entries' : 'Newsletter Archive';
   const title = latest ? 'Latest Newsletter' : sectionTitle;
   const reading = Boolean(slug || latest);
+  const blogListing = kind === 'blog' && !reading;
+  const search = blogListing ? normalizeBlogSearch(params.get('q') || '') : '';
   const offerLiveNewsletter = error?.status >= 500 && isLocalStorefrontHost(window.location.hostname);
 
   useEffect(() => {
     if (invalid) return undefined;
     const controller = new AbortController();
     const query = reading ? '' : `?${new URLSearchParams({ topic, page })}`;
-    const request = latest ? fetchLatestNewsletter(controller.signal) : fetchNewsletter(kind, slug, query, controller.signal);
-    request.then(setData).catch(err => {
+    const request = search ? searchBlogEntries(topic, page, search, controller.signal) :
+      latest ? fetchLatestNewsletter(controller.signal) : fetchNewsletter(kind, slug, query, controller.signal);
+    request.then(result => {
+      if (!controller.signal.aborted) setData(result);
+    }).catch(err => {
       if (!controller.signal.aborted) setError(err);
     });
     return () => controller.abort();
-  }, [kind, slug, invalid, latest, reading, topic, page]);
+  }, [kind, slug, invalid, latest, reading, topic, page, search]);
 
   useEffect(() => {
     document.title = `${data?.entry?.title || title} | Deck Family Farm`;
@@ -135,24 +161,29 @@ export function NewsletterStorefront() {
         {latest ? <a className="newsletter-back" href={newsletterUrl('issue')}>Newsletter Archive →</a> :
           (slug || invalid) ? <a className="newsletter-back" href={newsletterUrl(kind)}>← {sectionTitle}</a> :
             kind === 'issue' && <a className="newsletter-back" href={newsletterHomeUrl()}>← Latest Issue</a>}
+        {blogListing && <BlogSearch topic={topic} search={search} />}
         {invalid || error ? <p role="alert" className="newsletter-feedback">
           {invalid || error?.status === 404 ? 'This entry could not be found.' : error.message}
           {offerLiveNewsletter && <> <a className="newsletter-back" href={PUBLIC_NEWSLETTER_URL}>Open the live newsletter</a></>}
-        </p> : !data ? <p role="status" className="newsletter-feedback">Loading…</p> : reading ?
+        </p> : !data ? <p role="status" className="newsletter-feedback">{search ? 'Searching blog entries…' : 'Loading…'}</p> : reading ?
           (data.entry ? <NewsletterArticle entry={data.entry} kind={kind} /> :
             <p className="newsletter-feedback">No newsletter issues are available yet.</p>) : <>
             {kind === 'blog' && <nav className="newsletter-filters" aria-label="Blog topics">
-              <a href={listUrl(kind, '')} aria-current={!topic ? 'page' : undefined}>All Topics</a>
-              {data.topics.map(filter => <a key={filter.slug} href={listUrl(kind, filter.slug)}
+              <a href={listUrl(kind, { search })} aria-current={!topic ? 'page' : undefined}>All Topics</a>
+              {data.topics.map(filter => <a key={filter.slug} href={listUrl(kind, { topic: filter.slug, search })}
                 aria-current={topic === filter.slug ? 'page' : undefined}>{filter.label}</a>)}
             </nav>}
-            {!data.entries.length ? <p className="newsletter-feedback">
-              {kind === 'issue' ? 'No newsletter issues are available yet.' : 'No posts are available for this view.'}
+            {search && data.entries.length > 0 && <p role="status" className="newsletter-search-results">
+              {data.total} {data.total === 1 ? 'result' : 'results'} for “{search}”
+            </p>}
+            {!data.entries.length ? <p role={search ? 'status' : undefined} className="newsletter-feedback">
+              {search ? (data.total ? 'No search results on this page.' : `No posts match “${search}”.`) :
+                kind === 'issue' ? 'No newsletter issues are available yet.' : 'No posts are available for this view.'}
             </p> : kind === 'issue' ? <IssueList entries={data.entries} /> : <BlogList entries={data.entries} />}
             {data.total > data.pageSize && <nav className="newsletter-pages" aria-label="Pages">
-              {page > 1 && <a href={listUrl(kind, topic, page - 1)}>← Previous</a>}
+              {page > 1 && <a href={listUrl(kind, { topic, page: page - 1, search })}>← Previous</a>}
               <span>Page {page} of {Math.ceil(data.total / data.pageSize)}</span>
-              {page * data.pageSize < data.total && <a href={listUrl(kind, topic, page + 1)}>Next →</a>}
+              {page * data.pageSize < data.total && <a href={listUrl(kind, { topic, page: page + 1, search })}>Next →</a>}
             </nav>}
           </>}
       </div>
